@@ -12,18 +12,20 @@
 </head>
 <body>
 <%@ include file="/WEB-INF/views/public-header.jspf" %>
-<main class="shell page">
-    <h1>Thanh toán QR mô phỏng</h1>
-    <p class="notice">Mã QR minh họa. Bấm xác nhận để mô phỏng thanh toán, không chuyển tiền thật.</p>
-    <img src="<c:url value="/assets/mock-payment-qr.png" />" width="198" height="198" alt="Mã QR minh họa chứa dòng chữ GION LUA - DEMO">
-    <p class="price">Tổng tiền <fmt:formatNumber value="${review.total}" pattern="#,##0" /> ₫</p>
-    <div class="actions">
-        <form method="post" action="<c:url value="/checkout/qr/confirm" />">
-            <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
-            <input type="hidden" name="checkoutToken" value="<c:out value="${checkoutToken}" />">
-            <button type="submit">Xác nhận thanh toán mô phỏng</button>
-        </form>
-        <a class="button secondary" href="<c:url value="/checkout" />">Quay lại kiểm tra đơn</a>
+<main class="shell account-page">
+    <div class="account-panel">
+        <h1>Thanh toán QR mô phỏng</h1>
+        <p class="notice warning">Mã QR chỉ dùng để minh họa. Bấm xác nhận để mô phỏng thanh toán.</p>
+        <img class="payment-qr" src="<c:url value="/assets/mock-payment-qr.png" />" width="198" height="198" alt="Mã QR minh họa chứa dòng chữ GION LUA - DEMO">
+        <p class="order-total"><span>Tổng tiền</span> <strong class="price"><fmt:formatNumber value="${review.total}" pattern="#,##0" /> ₫</strong></p>
+        <div class="actions">
+            <form method="post" action="<c:url value="/checkout/qr/confirm" />">
+                <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
+                <input type="hidden" name="checkoutToken" value="<c:out value="${checkoutToken}" />">
+                <button type="submit">Xác nhận thanh toán mô phỏng</button>
+            </form>
+            <a class="button secondary" href="<c:url value="/checkout" />">Quay lại kiểm tra đơn</a>
+        </div>
     </div>
 </main>
 </body>

@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
 <div class="product-image">
-    <span class="image-fallback">Giòn Lửa</span>
+    <span class="image-fallback" aria-hidden="true">Giòn Lửa</span>
     <c:if test="${not empty product.imageFile or not empty product.imageUrl}">
         <c:choose>
             <c:when test="${not empty product.imageFile}">

@@ -12,22 +12,24 @@
 </head>
 <body>
 <%@ include file="/WEB-INF/views/public-header.jspf" %>
-<main class="shell page">
-    <h1>Xác nhận đơn hàng</h1>
-    <section class="editor cart-line" aria-labelledby="order-code">
-        <h2 id="order-code">Mã đơn <c:out value="${receipt.code}" /></h2>
-        <p>Dùng mã này khi đến cửa hàng nhận món.</p>
-        <p class="price">Tổng tiền <fmt:formatNumber value="${receipt.total}" pattern="#,##0" /> ₫</p>
+<main class="shell account-page">
+    <div class="account-panel">
+        <h1>Đã đặt đơn</h1>
+        <section class="pickup-code" aria-labelledby="order-code">
+            <h2 id="order-code">Mã đơn <span><c:out value="${receipt.code}" /></span></h2>
+            <p>Dùng mã này khi đến cửa hàng nhận món.</p>
+        </section>
+        <p class="order-total"><span>Tổng tiền</span> <strong class="price"><fmt:formatNumber value="${receipt.total}" pattern="#,##0" /> ₫</strong></p>
         <c:choose>
             <c:when test="${receipt.paymentStatus == 'PAID' && receipt.method == 'MOCK_QR'}">
-                <p>Đã xác nhận thanh toán QR mô phỏng.</p>
+                <p class="notice success">Đã xác nhận thanh toán QR mô phỏng.</p>
             </c:when>
             <c:when test="${receipt.paymentStatus == 'UNPAID'}"><p>Trả tiền mặt tại cửa hàng khi nhận món.</p></c:when>
         </c:choose>
-    </section>
-    <div class="actions">
-        <a class="button" href="<c:url value="/orders" />">Xem đơn hàng của tôi</a>
-        <a class="button secondary" href="<c:url value="/menu" />">Về thực đơn</a>
+        <div class="actions">
+            <a class="button" href="<c:url value="/orders" />">Xem đơn hàng của tôi</a>
+            <a class="button secondary" href="<c:url value="/menu" />">Về thực đơn</a>
+        </div>
     </div>
 </main>
 </body>

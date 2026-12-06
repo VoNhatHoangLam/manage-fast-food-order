@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
     <div class="editor cart-line">
-        <p><span class="status"><c:out value="${receipt.statusLabel}" /></span></p>
+        <p><span class="status" data-status="${receipt.status}"><c:out value="${receipt.statusLabel}" /></span></p>
         <p>Đặt lúc <fmt:formatDate value="${order.summary.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
         <c:if test="${not empty order.completedAt}">
             <p>Hoàn thành lúc <fmt:formatDate value="${order.completedAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
@@ -13,7 +13,7 @@
     </div>
     <section aria-labelledby="order-items">
         <h2 id="order-items">Món đã đặt</h2>
-        <div class="table-scroll">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Bảng món đã đặt">
             <table>
                 <thead><tr><th scope="col">Món</th><th scope="col">Đơn giá</th><th scope="col">Số lượng</th><th scope="col">Thành tiền</th></tr></thead>
                 <tbody>

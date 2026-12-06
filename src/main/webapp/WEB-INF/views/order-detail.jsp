@@ -13,13 +13,13 @@
 </head>
 <body>
 <%@ include file="/WEB-INF/views/public-header.jspf" %>
-<main class="shell page">
+<main class="shell page customer-order">
     <p><a href="<c:url value="/orders" />">← Về đơn hàng của tôi</a></p>
     <h1>Đơn <c:out value="${receipt.code}" /></h1>
     <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
     <%@ include file="/WEB-INF/views/order-summary.jspf" %>
     <c:if test="${receipt.status == 'ORDERED'}">
-        <form class="cart-form" method="post" action="<c:url value="/orders/cancel" />">
+        <form class="editor order-panel cart-form" method="post" action="<c:url value="/orders/cancel" />">
             <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
             <input type="hidden" name="id" value="${order.summary.id}">
             <label>Lý do hủy (tùy chọn) <textarea name="reason" maxlength="${maxCancelReason}" rows="2"></textarea></label>

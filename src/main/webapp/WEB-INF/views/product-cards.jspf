@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:choose>
-    <c:when test="${empty products}"><p class="empty">Không tìm thấy món phù hợp.</p></c:when>
+    <c:when test="${empty products}"><p class="empty">Không tìm thấy món phù hợp. Thử tên món hoặc danh mục khác.</p></c:when>
     <c:otherwise>
         <div class="product-grid">
             <c:forEach var="product" items="${products}">
@@ -10,7 +10,10 @@
                         <%@ include file="/WEB-INF/views/product-image.jspf" %>
                         <div class="product-summary">
                             <p class="muted"><c:out value="${product.categoryName}" /></p>
-                            <h3><c:out value="${product.name}" /></h3>
+                            <c:choose>
+                                <c:when test="${listPath == '/menu'}"><h2><c:out value="${product.name}" /></h2></c:when>
+                                <c:otherwise><h3><c:out value="${product.name}" /></h3></c:otherwise>
+                            </c:choose>
                             <p class="price"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</p>
                             <c:if test="${product.status == 'OUT_OF_STOCK'}"><span class="status">Tạm hết hàng</span></c:if>
                         </div>

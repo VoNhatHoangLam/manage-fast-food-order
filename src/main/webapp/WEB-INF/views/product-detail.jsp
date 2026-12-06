@@ -17,11 +17,11 @@
     <p><a href="<c:url value="/menu" />">← Về thực đơn</a></p>
     <article class="detail">
         <%@ include file="/WEB-INF/views/product-image.jspf" %>
-        <div>
+        <div class="product-info">
             <p class="muted"><c:out value="${product.categoryName}" /></p>
             <h1><c:out value="${product.name}" /></h1>
             <p class="price"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</p>
-            <span class="status"><c:out value="${product.status.label}" /></span>
+            <span class="status${product.status == 'AVAILABLE' ? ' status-success' : ''}"><c:out value="${product.status.label}" /></span>
             <c:if test="${not empty product.description}"><p class="description"><c:out value="${product.description}" /></p></c:if>
             <c:if test="${product.status == 'AVAILABLE'}">
                 <c:choose>

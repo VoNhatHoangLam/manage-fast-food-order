@@ -1,6 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
 <form method="get" action="<c:url value="${listPath}" />" class="filters">
-    <label>Tên món <input name="q" maxlength="120" value="<c:out value="${param.q}" />"></label>
+    <label>Tên món <input type="search" name="q" maxlength="120" value="<c:out value="${param.q}" />"></label>
     <label>Danh mục
         <select name="category">
             <option value="">Tất cả danh mục</option>
@@ -12,4 +12,7 @@
         </select>
     </label>
     <button type="submit">Tìm món</button>
+    <c:if test="${listPath == '/menu' and (not empty param.q or selectedCategory > 0)}">
+        <a class="button secondary" href="<c:url value="/menu" />">Xóa bộ lọc</a>
+    </c:if>
 </form>

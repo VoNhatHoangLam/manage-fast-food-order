@@ -13,9 +13,9 @@
 <body>
 <%@ include file="/WEB-INF/views/public-header.jspf" %>
 <main class="shell">
-    <section class="hero">
+    <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-            <h1>Giòn Lửa</h1>
+            <h1 id="hero-title">Giòn Lửa</h1>
             <p>Gà rán, burger và món ăn nhanh mang đi.</p>
             <a class="button" href="<c:url value="/menu" />">Xem thực đơn</a>
         </div>
@@ -23,7 +23,7 @@
     </section>
     <c:choose>
         <c:when test="${not databaseAvailable}">
-            <p class="notice error" role="alert">Thực đơn đang tạm thời không khả dụng.</p>
+            <p class="notice error home-notice" role="alert">Thực đơn đang tạm thời không khả dụng.</p>
         </c:when>
         <c:otherwise>
             <c:if test="${not empty categories}">
@@ -35,7 +35,10 @@
                 </nav>
             </c:if>
             <section class="home-menu">
-                <h2>Món trong thực đơn</h2>
+                <div class="section-heading">
+                    <h2>Món trong thực đơn</h2>
+                    <a href="<c:url value="/menu" />">Xem tất cả món →</a>
+                </div>
                 <%@ include file="/WEB-INF/views/product-cards.jspf" %>
             </section>
         </c:otherwise>

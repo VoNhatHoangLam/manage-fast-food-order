@@ -18,16 +18,24 @@
         <p class="empty">Bạn chưa có đơn hàng.</p>
         <a class="button" href="<c:url value="/menu" />">Xem thực đơn</a>
     </c:if>
-    <c:forEach var="order" items="${orders}">
-        <c:url var="detailUrl" value="/orders/detail"><c:param name="id" value="${order.id}" /></c:url>
-        <article class="editor cart-line">
-            <h2><a href="<c:out value="${detailUrl}" />"><c:out value="${order.receipt.code}" /></a></h2>
-            <p class="muted"><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
-            <p><span class="status"><c:out value="${order.receipt.statusLabel}" /></span></p>
-            <p><c:out value="${order.receipt.method.label}" /> · <c:out value="${order.receipt.paymentStatusLabel}" /></p>
-            <p class="price"><fmt:formatNumber value="${order.receipt.total}" pattern="#,##0" /> ₫</p>
-        </article>
-    </c:forEach>
+    <div class="order-list">
+        <c:forEach var="order" items="${orders}">
+            <c:url var="detailUrl" value="/orders/detail"><c:param name="id" value="${order.id}" /></c:url>
+            <article class="editor order-panel">
+                <div class="order-row">
+                    <div>
+                        <h2><a href="<c:out value="${detailUrl}" />"><c:out value="${order.receipt.code}" /></a></h2>
+                        <p class="muted"><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
+                    </div>
+                    <span class="status" data-status="${order.receipt.status}"><c:out value="${order.receipt.statusLabel}" /></span>
+                </div>
+                <div class="order-row order-actions">
+                    <p><c:out value="${order.receipt.method.label}" /> · <c:out value="${order.receipt.paymentStatusLabel}" /></p>
+                    <p class="price"><fmt:formatNumber value="${order.receipt.total}" pattern="#,##0" /> ₫</p>
+                </div>
+            </article>
+        </c:forEach>
+    </div>
 </main>
 </body>
 </html>

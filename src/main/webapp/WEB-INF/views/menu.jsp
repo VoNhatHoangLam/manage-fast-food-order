@@ -12,7 +12,7 @@
 </head>
 <body>
 <%@ include file="/WEB-INF/views/public-header.jspf" %>
-<main class="shell page">
+<main class="shell page menu-page">
     <h1>Thực đơn</h1>
     <%@ include file="/WEB-INF/views/catalog-filters.jspf" %>
     <%@ include file="/WEB-INF/views/product-cards.jspf" %>
