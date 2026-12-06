@@ -6,6 +6,7 @@ import com.fastfood.service.AuthService;
 
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
+import javax.servlet.FilterConfig;
 import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
@@ -20,8 +21,18 @@ import java.sql.SQLException;
 @WebFilter("/*")
 public final class SecurityFilter implements Filter {
     @Override
+    public void init(FilterConfig config) {
+    }
+
+    @Override
+    public void destroy() {
+    }
+
+    @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        request.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         var http = (HttpServletRequest) request;
         var output = (HttpServletResponse) response;
         String path = http.getServletPath();

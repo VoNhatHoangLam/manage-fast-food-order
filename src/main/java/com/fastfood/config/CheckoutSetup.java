@@ -15,6 +15,10 @@ import java.sql.SQLException;
 @WebListener
 public final class CheckoutSetup implements ServletContextListener {
     @Override
+    public void contextDestroyed(ServletContextEvent event) {
+    }
+
+    @Override
     public void contextInitialized(ServletContextEvent event) {
         var context = event.getServletContext();
         try {

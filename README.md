@@ -1,10 +1,10 @@
 ﻿# Fast Food Ordering & Management System
 
-Java 17, Tomcat 9, JSP/Servlet và MariaDB trên XAMPP. Xem [kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md).
+Java 17, Tomcat 9 hoặc Tomcat 8.5.99 trong XAMPP, JSP/Servlet 3.1 và MariaDB. Xem [kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md).
 
 ## Chạy Phase 00 trên Windows
 
-1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) rồi [database/seed.sql](database/seed.sql) bằng phpMyAdmin hoặc lệnh `SOURCE` trong MariaDB CLI. Hai tệp tạo schema và thêm sáu danh mục ban đầu.
+1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) rồi [database/seed.sql](database/seed.sql) bằng phpMyAdmin hoặc lệnh `SOURCE` trong MariaDB CLI. Hai tệp tạo schema, sáu danh mục và 12 món mẫu.
 2. Kiểm tra `java -version` và `mvn -v` đều dùng Java 17. Tại thư mục dự án, chạy `mvn clean verify`.
 3. Trong PowerShell, thay đường dẫn Tomcat và thông tin tài khoản MariaDB cho phù hợp. Dùng tài khoản local có quyền kết nối vào database `fastfood`.
 
@@ -19,6 +19,10 @@ Java 17, Tomcat 9, JSP/Servlet và MariaDB trên XAMPP. Xem [kế hoạch triể
    ```
 
    `Read-Host -MaskInput` cần PowerShell 7.2 trở lên. Trên Windows PowerShell 5.1 có thể nhập mật khẩu qua `(Get-Credential -UserName $env:FASTFOOD_DB_USER -Message 'MariaDB').GetNetworkCredential().Password`. Biến môi trường phải nằm trong tiến trình khởi chạy Tomcat.
+
+   Với Tomcat tích hợp XAMPP, đặt `$tomcatDir = 'C:\xampp\tomcat'` (đổi theo nơi cài XAMPP). Đặt `JAVA_HOME` trỏ tới JDK 17 trước khi chạy `catalina.bat`. Nếu đã triển khai bản WAR cũ, dừng Tomcat trước khi chép đè `webapps\fastfood.war`. Chỉ chạy một Tomcat trên cổng 8080.
+
+   Để khởi động bằng XAMPP Control Panel, đóng Control Panel đang mở. Sau khi đặt `JAVA_HOME` và các biến `FASTFOOD_DB_*` và chép WAR, chạy `& 'C:\xampp\xampp-control.exe'` từ cùng cửa sổ PowerShell rồi bấm **Start** ở dòng **Tomcat**. Nếu Tomcat chạy dưới dạng Windows Service, cấu hình Java và biến môi trường cho service rồi khởi động lại service.
 4. Mở [http://localhost:8080/fastfood/](http://localhost:8080/fastfood/). Nếu MariaDB sẵn sàng và schema đã được nạp, trang chủ Giòn Lửa hiển thị danh mục và món công khai.
 
 ## Kiểm tra lỗi

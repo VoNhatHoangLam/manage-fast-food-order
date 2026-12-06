@@ -13,6 +13,10 @@ import java.sql.SQLException;
 @WebListener
 public final class CatalogSetup implements ServletContextListener {
     @Override
+    public void contextDestroyed(ServletContextEvent event) {
+    }
+
+    @Override
     public void contextInitialized(ServletContextEvent event) {
         var context = event.getServletContext();
         String configured = System.getenv("FASTFOOD_UPLOAD_DIR");
