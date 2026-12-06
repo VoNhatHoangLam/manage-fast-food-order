@@ -104,7 +104,7 @@ public final class AuthService {
             return Registration.INVALID;
         }
         String hash = hash(password);
-        return JdbcTransaction.run(dataSource, connection -> {
+        return JdbcTransaction.run(dataSource, Connection.TRANSACTION_READ_COMMITTED, connection -> {
             requireAdmin(connection, actor);
             boolean created = users.create(connection, normalizeUsername(username), hash, name.strip(),
                     phone.strip(), Role.STAFF);
@@ -121,7 +121,7 @@ public final class AuthService {
                 || action == Action.RESET && !confirmedPassword(password, confirmation)) {
             return Change.INVALID;
         }
-        return JdbcTransaction.run(dataSource, connection -> {
+        return JdbcTransaction.run(dataSource, Connection.TRANSACTION_READ_COMMITTED, connection -> {
             var admins = requireAdmin(connection, actor);
             var target = users.find(connection, id, true).filter(account -> inGroup(account, employees)).orElse(null);
             if (target == null) {
@@ -159,7 +159,7 @@ public final class AuthService {
     }
 
     private List<SessionAccount> requireAdmin(Connection connection, SessionAccount actor) throws SQLException {
-        // Lock active Admins in the same order before checking the actor or changing any target.
+        // Lock active Admin rows in ID order at READ COMMITTED to avoid gap locks during role changes.
         var admins = users.lockActiveAdmins(connection);
         if (admins.stream().noneMatch(admin -> admin.id() == actor.id() && admin.version() == actor.version()
                 && !admin.mustChangePassword())) {

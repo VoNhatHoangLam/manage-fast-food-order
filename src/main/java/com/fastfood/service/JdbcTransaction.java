@@ -9,7 +9,14 @@ final class JdbcTransaction {
     }
 
     static <T> T run(DataSource dataSource, Work<T> work) throws SQLException {
+        return run(dataSource, Connection.TRANSACTION_NONE, work);
+    }
+
+    static <T> T run(DataSource dataSource, int isolation, Work<T> work) throws SQLException {
         try (var connection = dataSource.getConnection()) {
+            if (isolation != Connection.TRANSACTION_NONE) {
+                connection.setTransactionIsolation(isolation);
+            }
             connection.setAutoCommit(false);
             try {
                 T result = work.run(connection);

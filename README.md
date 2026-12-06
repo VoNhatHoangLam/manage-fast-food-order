@@ -2,9 +2,9 @@
 
 Java 17, Tomcat 9 hoặc Tomcat 8.5.99 trong XAMPP, JSP/Servlet 3.1 và MariaDB. Xem [kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md).
 
-## Chạy Phase 00 trên Windows
+## Triển khai trên Windows
 
-1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) rồi [database/seed.sql](database/seed.sql) bằng phpMyAdmin hoặc lệnh `SOURCE` trong MariaDB CLI. Hai tệp tạo schema, sáu danh mục và 12 món mẫu.
+1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) rồi [database/seed.sql](database/seed.sql) bằng phpMyAdmin hoặc lệnh `SOURCE` trong MariaDB CLI. Hai tệp tạo schema, sáu danh mục và 12 món mẫu. Để có tài khoản demo, xem [nghiệm thu trên DB demo](docs/ACCEPTANCE.md).
 2. Kiểm tra `java -version` và `mvn -v` đều dùng Java 17. Tại thư mục dự án, chạy `mvn clean verify`.
 3. Trong PowerShell, thay đường dẫn Tomcat và thông tin tài khoản MariaDB cho phù hợp. Dùng tài khoản local có quyền kết nối vào database `fastfood`.
 
