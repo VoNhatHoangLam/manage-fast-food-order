@@ -1,6 +1,7 @@
 package com.fastfood.filter;
 
 import com.fastfood.model.Role;
+import com.fastfood.dao.UserDao.SessionAccount;
 import com.fastfood.service.AuthService;
 
 import javax.servlet.Filter;
@@ -27,31 +28,41 @@ public final class SecurityFilter implements Filter {
         var session = http.getSession(false);
         Long userId = session == null ? null : (Long) session.getAttribute("userId");
         boolean read = http.getMethod().equals("GET") || http.getMethod().equals("HEAD");
+        boolean passwordRoute = path.equals("/account/password");
+        boolean ownAccount = passwordRoute || path.equals("/account/profile");
         Role required = requiredRole(path);
-        boolean protectedRoute = required != null || path.equals("/logout");
+        boolean protectedRoute = required != null || ownAccount || path.equals("/logout");
 
         if (protectedRoute || userId != null && (path.isEmpty() || path.equals("/login")
                 || path.equals("/register") || path.equals("/menu") || path.equals("/products/detail"))) {
             output.setHeader("Cache-Control", "no-store");
             if (userId != null) {
                 var auth = (AuthService) http.getServletContext().getAttribute(AuthService.class.getName());
-                Role role;
+                SessionAccount account;
                 try {
-                    role = auth == null ? null : auth.activeRole(userId).orElse(null);
+                    account = auth == null ? null : auth.activeAccount(userId).orElse(null);
                 } catch (SQLException exception) {
                     http.getServletContext().log("Could not verify account status. SQLState=" + exception.getSQLState());
                     output.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
                     return;
                 }
-                if (role == null) {
+                if (account == null || !Long.valueOf(account.version()).equals(session.getAttribute("authVersion"))) {
                     session.invalidate();
                     session = null;
                     userId = null;
-                } else if (required != null && role != required) {
+                } else if (account.mustChangePassword() && !passwordRoute && !path.equals("/logout")) {
+                    if (read) {
+                        output.sendRedirect(http.getContextPath() + "/account/password");
+                    } else {
+                        output.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    }
+                    return;
+                } else if (required != null && account.role() != required) {
                     output.sendError(HttpServletResponse.SC_FORBIDDEN);
                     return;
                 } else {
-                    request.setAttribute("currentRole", role);
+                    request.setAttribute("currentRole", account.role());
+                    request.setAttribute("currentAccount", account);
                 }
             }
             if (protectedRoute && userId == null) {
@@ -89,7 +100,7 @@ public final class SecurityFilter implements Filter {
         if (under(path, "/admin")) {
             return Role.ADMIN;
         }
-        if (under(path, "/account") || under(path, "/cart") || under(path, "/checkout") || under(path, "/orders")) {
+        if (path.equals("/account") || under(path, "/cart") || under(path, "/checkout") || under(path, "/orders")) {
             return Role.CUSTOMER;
         }
         return null;

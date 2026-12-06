@@ -14,8 +14,8 @@ public final class AuthSetup implements ServletContextListener {
     public void contextInitialized(ServletContextEvent event) {
         var context = event.getServletContext();
         try {
-            context.setAttribute(AuthService.class.getName(),
-                    new AuthService(new UserDao(DatabaseConfig.fromEnvironment())));
+            var dataSource = DatabaseConfig.fromEnvironment();
+            context.setAttribute(AuthService.class.getName(), new AuthService(new UserDao(dataSource), dataSource));
         } catch (SQLException exception) {
             context.log("MariaDB configuration is unavailable. Authentication will return HTTP 503.");
         }

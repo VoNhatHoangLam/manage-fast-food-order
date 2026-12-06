@@ -81,11 +81,14 @@ public final class AuthServlet extends HttpServlet {
             } else {
                 var identity = auth.login(username, password);
                 if (identity.isPresent()) {
+                    var account = identity.get();
                     request.getSession().invalidate();
                     var session = request.getSession(true);
-                    session.setAttribute("userId", identity.get().id());
+                    session.setAttribute("userId", account.id());
+                    session.setAttribute("authVersion", account.version());
                     session.setAttribute("csrfToken", UUID.randomUUID().toString());
-                    response.sendRedirect(request.getContextPath() + identity.get().role().homePath());
+                    response.sendRedirect(request.getContextPath() + (account.mustChangePassword()
+                            ? "/account/password" : account.role().homePath()));
                     return;
                 }
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

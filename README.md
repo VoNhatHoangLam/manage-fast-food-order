@@ -79,3 +79,14 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 1. Đưa một đơn tiền mặt và một đơn QR đã thanh toán đến trạng thái **Sẵn sàng nhận**. Với đơn tiền mặt, kiểm tra số tiền rồi chọn **Đã thu đủ … và bàn giao**. Với đơn QR, chọn **Xác nhận đã bàn giao**. Cả hai đơn chuyển **Đã hoàn thành**, có thời điểm hoàn thành và thanh toán **Đã thanh toán**. Gửi lại cùng yêu cầu bàn giao không tạo thêm bản ghi lịch sử.
 2. Đăng nhập Staff hoặc Admin và hủy đơn ở từng trạng thái **Đã đặt**, **Đang chế biến** và **Sẵn sàng nhận**. Lý do chỉ gồm khoảng trắng hoặc dài quá 500 ký tự bị từ chối. Kiểm tra thời điểm hủy trên chi tiết và lý do, người thao tác trong `order_status_history`.
 3. Đơn QR đã trả tiền chuyển **Đã hoàn tiền mô phỏng** khi bị hủy. Đơn tiền mặt chưa thu vẫn **Chưa thanh toán**. Thử gửi yêu cầu hủy cho đơn đã hoàn thành hoặc đã hủy và xác nhận thao tác bị từ chối.
+
+## Nghiệm thu hồ sơ và quản lý tài khoản (Phase 16–21)
+
+Chạy lại [database/schema.sql](database/schema.sql) trước khi triển khai WAR mới. Schema bổ sung phiên bản xác thực và trạng thái yêu cầu đổi mật khẩu cho các tài khoản hiện có. Phiên đăng nhập từ WAR cũ cần đăng nhập lại.
+
+1. Mở **Hồ sơ** từ khu vực của Customer, Staff hoặc Admin, sửa họ tên và số điện thoại rồi tải lại. Hệ thống từ chối tên rỗng và điện thoại sai định dạng. Tên đăng nhập được giữ cố định.
+2. Mở **Đổi mật khẩu**, thử mật khẩu hiện tại sai hoặc xác nhận sai. Sau khi đổi hợp lệ, đăng nhập lại bằng mật khẩu mới. Mật khẩu cũ và các phiên cũ hết hiệu lực.
+3. Trong **Khách hàng**, tìm theo tên đăng nhập, họ tên hoặc điện thoại. Mở chi tiết để xem lịch sử mua hàng và thử khóa khách đang đăng nhập trong một trình duyệt khác. Phiên bị thu hồi và khách cần đăng nhập lại sau khi được mở khóa.
+4. Trong **Nhân viên**, tạo tài khoản Staff và kiểm tra tìm kiếm, cập nhật thông tin, khóa và mở khóa. Khách và Staff nhận 403 khi truy cập các trang quản lý này.
+5. Trong chi tiết nhân viên, nhập và xác nhận mật khẩu tạm. Mật khẩu cũ và các phiên cũ hết hiệu lực ngay ở yêu cầu tiếp theo. Sau khi đăng nhập bằng mật khẩu tạm, tài khoản chỉ có thể đổi mật khẩu hoặc đăng xuất. Sau khi đổi, đăng nhập lại bằng mật khẩu mới.
+6. Mở phiên cho một Staff, rồi dùng Admin để nâng lên Admin và hạ lại xuống Staff. Quyền thay đổi từ yêu cầu tiếp theo trong cùng phiên. Dùng hai Admin thử khóa và hạ quyền lẫn nhau đồng thời. Chỉ một thao tác thành công, và Admin không thể tự khóa hay tự hạ quyền.

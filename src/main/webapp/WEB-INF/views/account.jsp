@@ -14,6 +14,8 @@
         <c:when test="${currentRole == 'STAFF'}"><h1>Khu vực nhân viên</h1></c:when>
         <c:otherwise><h1>Tài khoản của bạn</h1></c:otherwise>
     </c:choose>
+    <p><a href="<c:url value="/account/profile" />">Hồ sơ cá nhân</a></p>
+    <p><a href="<c:url value="/account/password" />">Đổi mật khẩu</a></p>
     <p><a href="<c:url value="/" />">Trang chủ</a></p>
     <%@ include file="/WEB-INF/views/logout.jspf" %>
 </main>

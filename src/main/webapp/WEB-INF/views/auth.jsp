@@ -14,6 +14,9 @@
     <c:if test="${not registration and param.registered == '1'}">
         <p>Đăng ký thành công. Bạn có thể đăng nhập.</p>
     </c:if>
+    <c:if test="${not registration and param.passwordChanged == '1'}">
+        <p>Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.</p>
+    </c:if>
     <c:url var="action" value="${registration ? '/register' : '/login'}" />
     <form method="post" action="${action}">
         <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">

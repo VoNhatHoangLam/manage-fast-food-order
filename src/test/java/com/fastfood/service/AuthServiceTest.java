@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuthServiceTest {
-    private final AuthService auth = new AuthService(null);
+    private final AuthService auth = new AuthService(null, null);
 
     @Test
     void rejectsInvalidRegistrationBeforeDatabaseAccess() throws Exception {

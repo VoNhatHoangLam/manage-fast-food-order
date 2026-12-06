@@ -5,6 +5,9 @@
         <a href="<c:url value="/admin/categories" />">Danh mục</a>
         <a href="<c:url value="/admin/products" />">Món ăn</a>
         <a href="<c:url value="/admin/orders" />">Đơn hàng</a>
+        <a href="<c:url value="/admin/customers" />">Khách hàng</a>
+        <a href="<c:url value="/admin/employees" />">Nhân viên</a>
+        <a href="<c:url value="/account/profile" />">Hồ sơ</a>
         <a href="<c:url value="/" />">Trang bán hàng</a>
         <%@ include file="/WEB-INF/views/logout.jspf" %>
     </nav>
