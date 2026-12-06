@@ -52,16 +52,16 @@
     <c:choose>
         <c:when test="${empty orders}"><p class="empty">Không có đơn hàng phù hợp.</p></c:when>
         <c:otherwise>
-            <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Danh sách đơn hàng">
+            <div class="table-scroll workspace-table orders-table" tabindex="0" role="region" aria-label="Danh sách đơn hàng">
                 <table>
-                    <thead><tr><th scope="col">Mã đơn</th><th scope="col">Thời gian đặt</th><th scope="col">Trạng thái</th><th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th></tr></thead>
+                    <thead><tr><th scope="col">Mã đơn</th><th scope="col">Trạng thái</th><th scope="col">Thời gian đặt</th><th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th></tr></thead>
                     <tbody>
                         <c:forEach var="order" items="${orders}">
                             <c:url var="detailUrl" value="${listPath}/detail"><c:param name="id" value="${order.id}" /></c:url>
                             <tr>
                                 <th scope="row"><a class="nowrap" href="<c:out value="${detailUrl}" />"><c:out value="${order.receipt.code}" /></a></th>
-                                <td><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></td>
                                 <td><span class="status" data-status="${order.receipt.status}"><c:out value="${order.receipt.statusLabel}" /></span></td>
+                                <td class="nowrap"><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></td>
                                 <td><c:out value="${order.receipt.method.label}" /><span class="table-category muted"><c:out value="${order.receipt.paymentStatusLabel}" /></span></td>
                                 <td class="nowrap"><fmt:formatNumber value="${order.receipt.total}" pattern="#,##0" /> ₫</td>
                             </tr>
