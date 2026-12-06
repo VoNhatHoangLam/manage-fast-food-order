@@ -9,6 +9,7 @@ import com.fastfood.service.Cart;
 import com.fastfood.service.CheckoutService;
 import com.fastfood.service.OrderService;
 import com.fastfood.service.OrderService.Cancellation;
+import com.fastfood.service.OrderService.Preparation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -69,10 +71,13 @@ class OrderDaoTest {
         if (dataSource == null) {
             return;
         }
-        update("DELETE h FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE o.customer_id = ?", customer);
-        update("DELETE p FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.customer_id = ?", customer);
-        update("DELETE i FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ?", customer);
-        update("DELETE FROM orders WHERE customer_id = ?", customer);
+        update("DELETE h FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE o.customer_id IN (?, ?)",
+                customer, otherCustomer);
+        update("DELETE p FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.customer_id IN (?, ?)",
+                customer, otherCustomer);
+        update("DELETE i FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id IN (?, ?)",
+                customer, otherCustomer);
+        update("DELETE FROM orders WHERE customer_id IN (?, ?)", customer, otherCustomer);
         update("DELETE FROM products WHERE category_id = ?", category);
         update("DELETE FROM categories WHERE id = ?", category);
         update("DELETE FROM users WHERE id IN (?, ?)", customer, otherCustomer);
@@ -229,6 +234,85 @@ class OrderDaoTest {
         assertEquals(0, count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND to_status = 'CANCELLED'", id));
         update("UPDATE users SET account_status = 'LOCKED' WHERE id = ?", customer);
         assertThrows(SecurityException.class, () -> orders.cancel(customer, id, ""));
+    }
+
+    @Test
+    void searchesAndPaginatesInternalOrdersWithoutChangingThem() throws SQLException {
+        long first = place(PaymentMethod.CASH);
+        var detail = orders.internalDetail(first).orElseThrow();
+        var receipt = detail.summary().receipt();
+        assertEquals(orders.detail(customer, first).orElseThrow(), detail);
+
+        var anotherCart = cart();
+        var another = checkout.place(otherCustomer, anotherCart.checkoutToken(), anotherCart, PaymentMethod.MOCK_QR)
+                .orElseThrow();
+        assertEquals(another, orders.listInternal(another.code(), "ORDERED", 1).get(0).receipt());
+        assertTrue(orders.listInternal(receipt.code(), "READY", 1).isEmpty());
+        assertTrue(orders.internalDetail(Long.MAX_VALUE).isEmpty());
+        for (int i = 0; i < OrderService.INTERNAL_PAGE_SIZE; i++) {
+            place(PaymentMethod.CASH);
+        }
+        var page = orders.listInternal("", "ORDERED", 1);
+        assertEquals(OrderService.INTERNAL_PAGE_SIZE + 1, page.size());
+        assertEquals(page.get(OrderService.INTERNAL_PAGE_SIZE), orders.listInternal("", "ORDERED", 2).get(0));
+        assertEquals("ORDERED", orders.internalDetail(first).orElseThrow().summary().receipt().status());
+        assertEquals(1, count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ?", first));
+    }
+
+    @Test
+    void enforcesPreparationSequenceAndRollsBackWhenHistoryWriteFails() throws SQLException {
+        long id = place(PaymentMethod.MOCK_QR);
+        assertThrows(SecurityException.class, () -> orders.prepare(customer, id, Preparation.START));
+        update("UPDATE users SET role = 'STAFF' WHERE id = ?", otherCustomer);
+        assertFalse(orders.prepare(otherCustomer, id, Preparation.READY));
+        assertTrue(orders.prepare(otherCustomer, id, Preparation.START));
+        assertFalse(orders.prepare(otherCustomer, id, Preparation.START));
+        assertEquals(Cancellation.CONFLICT, orders.cancel(customer, id, null));
+
+        update("UPDATE users SET role = 'ADMIN' WHERE id = ?", otherCustomer);
+        var failing = new OrderService(failHistoryWrite(), new UserDao(dataSource), new OrderDao());
+        assertThrows(SQLException.class, () -> failing.prepare(otherCustomer, id, Preparation.READY));
+        assertEquals("PREPARING", orders.internalDetail(id).orElseThrow().summary().receipt().status());
+        assertTrue(orders.prepare(otherCustomer, id, Preparation.READY));
+        assertFalse(orders.prepare(otherCustomer, id, Preparation.READY));
+        assertFalse(orders.prepare(otherCustomer, Long.MAX_VALUE, Preparation.START));
+        var receipt = orders.internalDetail(id).orElseThrow().summary().receipt();
+        assertEquals("READY", receipt.status());
+        assertEquals("PAID", receipt.paymentStatus());
+        assertEquals(2, count("""
+                SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND changed_by = ?
+                AND ((from_status = 'ORDERED' AND to_status = 'PREPARING')
+                  OR (from_status = 'PREPARING' AND to_status = 'READY'))
+                """, id, otherCustomer));
+        update("UPDATE users SET account_status = 'LOCKED' WHERE id = ?", otherCustomer);
+        assertThrows(SecurityException.class, () -> orders.prepare(otherCustomer, id, Preparation.START));
+    }
+
+    @Test
+    void preparationAndCustomerCancellationCannotBothCommit() throws Exception {
+        long id = place(PaymentMethod.MOCK_QR);
+        update("UPDATE users SET role = 'STAFF' WHERE id = ?", otherCustomer);
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var preparation = pool.submit(() -> {
+                start.await();
+                return orders.prepare(otherCustomer, id, Preparation.START);
+            });
+            var cancellation = pool.submit(() -> {
+                start.await();
+                return orders.cancel(customer, id, null);
+            });
+            start.countDown();
+            boolean prepared = preparation.get(10, TimeUnit.SECONDS);
+            assertEquals(prepared ? Cancellation.CONFLICT : Cancellation.CANCELLED, cancellation.get(10, TimeUnit.SECONDS));
+            var receipt = orders.internalDetail(id).orElseThrow().summary().receipt();
+            assertEquals(prepared ? "PREPARING" : "CANCELLED", receipt.status());
+            assertEquals(prepared ? "PAID" : "REFUNDED", receipt.paymentStatus());
+            assertEquals(1, count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND from_status = 'ORDERED'", id));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private long place(PaymentMethod method) throws SQLException {

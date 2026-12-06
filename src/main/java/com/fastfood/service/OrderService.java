@@ -3,6 +3,7 @@ package com.fastfood.service;
 import com.fastfood.dao.OrderDao;
 import com.fastfood.dao.UserDao;
 import com.fastfood.model.CustomerOrder;
+import com.fastfood.model.Role;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
@@ -11,6 +12,7 @@ import java.util.Optional;
 
 public final class OrderService {
     public static final int MAX_CANCEL_REASON = 500;
+    public static final int INTERNAL_PAGE_SIZE = 20;
 
     private final DataSource dataSource;
     private final UserDao users;
@@ -32,6 +34,33 @@ public final class OrderService {
         try (var connection = dataSource.getConnection()) {
             return orders.findDetail(connection, customerId, orderId);
         }
+    }
+
+    public List<CustomerOrder.Summary> listInternal(String code, String status, int page) throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            return orders.listInternal(connection, code, status, INTERNAL_PAGE_SIZE + 1,
+                    (page - 1L) * INTERNAL_PAGE_SIZE);
+        }
+    }
+
+    public Optional<CustomerOrder> internalDetail(long orderId) throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            return orders.findInternalDetail(connection, orderId);
+        }
+    }
+
+    public boolean prepare(long actorId, long orderId, Preparation step) throws SQLException {
+        return JdbcTransaction.run(dataSource, connection -> {
+            var role = users.lockActiveRole(connection, actorId).orElseThrow(SecurityException::new);
+            if (role != Role.STAFF && role != Role.ADMIN) {
+                throw new SecurityException();
+            }
+            if (!orders.updateStatus(connection, orderId, step.from, step.to)) {
+                return false;
+            }
+            orders.recordStatusChange(connection, orderId, step.from, step.to, actorId, null);
+            return true;
+        });
     }
 
     public Cancellation cancel(long customerId, long orderId, String input) throws SQLException {
@@ -57,5 +86,17 @@ public final class OrderService {
 
     public enum Cancellation {
         CANCELLED, NOT_FOUND, CONFLICT, INVALID_REASON
+    }
+
+    public enum Preparation {
+        START("ORDERED", "PREPARING"), READY("PREPARING", "READY");
+
+        private final String from;
+        private final String to;
+
+        Preparation(String from, String to) {
+            this.from = from;
+            this.to = to;
+        }
     }
 }

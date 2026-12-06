@@ -55,16 +55,51 @@ public final class OrderDao {
     }
 
     public Optional<CustomerOrder> findDetail(Connection connection, long customerId, long orderId) throws SQLException {
+        return readDetail(connection, orderId, customerId);
+    }
+
+    public Optional<CustomerOrder> findInternalDetail(Connection connection, long orderId) throws SQLException {
+        return readDetail(connection, orderId, null);
+    }
+
+    public List<CustomerOrder.Summary> listInternal(Connection connection, String code, String status,
+                                                    int limit, long offset) throws SQLException {
+        String sql = "SELECT " + SUMMARY_FIELDS + WITH_PAYMENT + "WHERE 1 = 1"
+                + (code.isEmpty() ? "" : " AND o.order_code = ?")
+                + (status.isEmpty() ? "" : " AND o.status = ?")
+                + " ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?";
+        try (var statement = connection.prepareStatement(sql)) {
+            int index = 1;
+            if (!code.isEmpty()) {
+                statement.setString(index++, code);
+            }
+            if (!status.isEmpty()) {
+                statement.setString(index++, status);
+            }
+            statement.setInt(index++, limit);
+            statement.setLong(index, offset);
+            try (var rows = statement.executeQuery()) {
+                var orders = new ArrayList<CustomerOrder.Summary>();
+                while (rows.next()) {
+                    orders.add(summary(rows));
+                }
+                return orders;
+            }
+        }
+    }
+
+    private Optional<CustomerOrder> readDetail(Connection connection, long orderId, Long customerId) throws SQLException {
         String sql = "SELECT " + SUMMARY_FIELDS + """
                 , o.customer_name_snapshot, o.customer_phone_snapshot, o.cancelled_at,
                 i.product_name_snapshot, i.category_name_snapshot, i.unit_price, i.quantity, i.note, i.line_total
                 """ + WITH_PAYMENT + """
-                JOIN order_items i ON i.order_id = o.id
-                WHERE o.customer_id = ? AND o.id = ? ORDER BY i.id
-                """;
+                JOIN order_items i ON i.order_id = o.id WHERE o.id = ?
+                """ + (customerId == null ? "" : " AND o.customer_id = ?") + " ORDER BY i.id";
         try (var statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, customerId);
-            statement.setLong(2, orderId);
+            statement.setLong(1, orderId);
+            if (customerId != null) {
+                statement.setLong(2, customerId);
+            }
             try (var rows = statement.executeQuery()) {
                 if (!rows.next()) {
                     return Optional.empty();
@@ -112,6 +147,17 @@ public final class OrderDao {
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, orderId);
             statement.setLong(2, customerId);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    public boolean updateStatus(Connection connection, long orderId, String fromStatus, String toStatus)
+            throws SQLException {
+        String sql = "UPDATE orders SET status = ? WHERE id = ? AND status = ?";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, toStatus);
+            statement.setLong(2, orderId);
+            statement.setString(3, fromStatus);
             return statement.executeUpdate() == 1;
         }
     }

@@ -55,9 +55,18 @@ public final class UserDao {
     }
 
     public Optional<Role> findActiveRole(long userId) throws SQLException {
-        String sql = "SELECT role FROM users WHERE id = ? AND account_status = 'ACTIVE'";
-        try (var connection = dataSource.getConnection();
-             var statement = connection.prepareStatement(sql)) {
+        try (var connection = dataSource.getConnection()) {
+            return activeRole(connection, userId, false);
+        }
+    }
+
+    public Optional<Role> lockActiveRole(Connection connection, long userId) throws SQLException {
+        return activeRole(connection, userId, true);
+    }
+
+    private static Optional<Role> activeRole(Connection connection, long userId, boolean lock) throws SQLException {
+        String sql = "SELECT role FROM users WHERE id = ? AND account_status = 'ACTIVE'" + (lock ? " FOR UPDATE" : "");
+        try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, userId);
             try (var result = statement.executeQuery()) {
                 return result.next() ? Optional.of(Role.valueOf(result.getString("role"))) : Optional.empty();

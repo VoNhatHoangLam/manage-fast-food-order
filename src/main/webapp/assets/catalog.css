@@ -102,6 +102,24 @@ input:not([type="checkbox"]), select, textarea {
 .admin-header { background: #1d2c3b; color: #fff; }
 .admin-header .brand { color: #fff; }
 .admin-header button { background: #34566d; }
+.staff {
+    --background: #fff7ef;
+    --ink: #371c16;
+    --accent: #9f291d;
+    --line: #e5cabb;
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    min-height: 100vh;
+}
+.staff-header { background: #3b2018; color: #fff; padding: 1.5rem; }
+.staff-header .brand { color: inherit; }
+.staff-header nav { align-items: start; flex-direction: column; margin-top: 1rem; }
+.staff-header nav a { display: flex; align-items: center; min-height: 44px; }
+.order-action { margin-bottom: 1rem; }
+@media (max-width: 760px) {
+    .staff { display: block; }
+    .staff-header nav { flex-direction: row; align-items: center; }
+}
 .admin-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(285px, 1fr); gap: 1.4rem; align-items: start; }
 .editor { border: 1px solid var(--line); background: var(--surface); border-radius: .65rem; padding: 1rem; }
 .editor form { display: grid; gap: .85rem; }

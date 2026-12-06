@@ -67,3 +67,9 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 1. Đăng nhập Customer và mở `/fastfood/orders`. Mở chi tiết một đơn rồi đổi tên, giá hoặc danh mục của món trong Admin. Khi tải lại chi tiết, thông tin món và giá lúc đặt vẫn giữ nguyên.
 2. Đăng nhập một Customer khác và mở URL chi tiết của đơn vừa xem. Ứng dụng trả 404.
 3. Hủy đơn tiền mặt và đơn QR khi còn ở trạng thái **Đã đặt**. Cả hai đơn chuyển **Đã hủy**. Tiền mặt vẫn **Chưa thanh toán** và QR chuyển **Đã hoàn tiền mô phỏng**.
+
+## Nghiệm thu tra cứu và chế biến (Phase 12–13)
+
+1. Đăng nhập Staff và mở `/fastfood/staff/orders`, sau đó đăng nhập Admin và mở `/fastfood/admin/orders`. Cả hai thấy đơn của các Customer khác nhau. Tìm bằng mã đơn đầy đủ, lọc trạng thái và chuyển trang khi có hơn 20 kết quả. Mở chi tiết và xác nhận trạng thái đơn giữ nguyên. Customer truy cập mỗi URL nội bộ sẽ nhận 403.
+2. Trong chi tiết đơn **Đã đặt**, chọn **Bắt đầu chế biến**, rồi chọn **Đánh dấu sẵn sàng**. Kiểm tra `order_status_history` có hai lượt chuyển hợp lệ với người thao tác và trạng thái thanh toán vẫn giữ nguyên.
+3. Mở cùng một đơn **Đã đặt** trong hai phiên Staff và Customer. Gửi thao tác bắt đầu chế biến và hủy gần như đồng thời. Chỉ một thao tác thành công.
