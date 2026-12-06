@@ -315,6 +315,134 @@ class OrderDaoTest {
         }
     }
 
+    @Test
+    void completesCashAndPaidQrOnceAndPreservesPaymentTimeOnReplay() throws Exception {
+        long cash = place(PaymentMethod.CASH);
+        long qr = place(PaymentMethod.MOCK_QR);
+        assertThrows(SecurityException.class, () -> orders.complete(customer, cash));
+        update("UPDATE users SET role = 'STAFF' WHERE id = ?", otherCustomer);
+        assertFalse(orders.complete(otherCustomer, cash));
+        for (long id : List.of(cash, qr)) {
+            assertTrue(orders.prepare(otherCustomer, id, Preparation.START));
+            assertFalse(orders.complete(otherCustomer, id));
+            assertTrue(orders.prepare(otherCustomer, id, Preparation.READY));
+        }
+        update("UPDATE payments SET amount = amount - 1 WHERE order_id = ?", cash);
+        assertFalse(orders.complete(otherCustomer, cash));
+        update("UPDATE payments SET amount = amount + 1 WHERE order_id = ?", cash);
+        update("UPDATE payments SET status = 'UNPAID', paid_at = NULL WHERE order_id = ?", qr);
+        assertFalse(orders.complete(otherCustomer, qr));
+        update("UPDATE payments SET status = 'PAID', paid_at = '2025-01-01 08:00:00' WHERE order_id = ?", qr);
+        update("UPDATE payments SET amount = amount - 1 WHERE order_id = ?", qr);
+        assertFalse(orders.complete(otherCustomer, qr));
+        update("UPDATE payments SET amount = amount + 1 WHERE order_id = ?", qr);
+
+        var failing = new OrderService(failHistoryWrite(), new UserDao(dataSource), new OrderDao());
+        assertThrows(SQLException.class, () -> failing.complete(otherCustomer, cash));
+        var ready = orders.internalDetail(cash).orElseThrow();
+        assertEquals("READY", ready.summary().receipt().status());
+        assertEquals("UNPAID", ready.summary().receipt().paymentStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND paid_at IS NOT NULL", cash));
+        assertEquals(0, count("SELECT COUNT(*) FROM orders WHERE id = ? AND completed_at IS NOT NULL", cash));
+
+        for (long id : List.of(cash, qr)) {
+            assertTrue(orders.complete(otherCustomer, id));
+            var completed = orders.internalDetail(id).orElseThrow();
+            assertTrue(orders.complete(otherCustomer, id));
+            assertEquals(completed, orders.internalDetail(id).orElseThrow());
+            assertNotNull(completed.completedAt());
+            assertEquals("COMPLETED", completed.summary().receipt().status());
+            assertEquals("PAID", completed.summary().receipt().paymentStatus());
+            assertEquals(1, count("""
+                    SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND changed_by = ?
+                    AND from_status = 'READY' AND to_status = 'COMPLETED'
+                    """, id, otherCustomer));
+        }
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM payments p JOIN orders o ON o.id = p.order_id
+                WHERE o.id = ? AND p.paid_at = o.completed_at
+                """, cash));
+        assertEquals(1, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND paid_at = '2025-01-01 08:00:00'", qr));
+    }
+
+    @Test
+    void cancelsOnlyOpenOrdersWithAReasonAndRefundsOnlyPaidQr() throws SQLException {
+        long cash = place(PaymentMethod.CASH);
+        long qr = place(PaymentMethod.MOCK_QR);
+        long readyQr = place(PaymentMethod.MOCK_QR);
+        long done = place(PaymentMethod.CASH);
+        assertThrows(SecurityException.class, () -> orders.cancelInternal(customer, cash, "Lý do"));
+        update("UPDATE users SET role = 'STAFF' WHERE id = ?", otherCustomer);
+        assertEquals(Cancellation.INVALID_REASON, orders.cancelInternal(otherCustomer, cash, null));
+        assertEquals(Cancellation.INVALID_REASON, orders.cancelInternal(otherCustomer, cash, "  "));
+        assertEquals(Cancellation.INVALID_REASON, orders.cancelInternal(otherCustomer, cash, "x".repeat(501)));
+        assertEquals(Cancellation.NOT_FOUND, orders.cancelInternal(otherCustomer, Long.MAX_VALUE, "Lý do"));
+        assertTrue(orders.prepare(otherCustomer, qr, Preparation.START));
+        for (long id : List.of(readyQr, done)) {
+            assertTrue(orders.prepare(otherCustomer, id, Preparation.START));
+            assertTrue(orders.prepare(otherCustomer, id, Preparation.READY));
+        }
+        assertTrue(orders.complete(otherCustomer, done));
+        assertEquals(Cancellation.CONFLICT, orders.cancelInternal(otherCustomer, done, "Lý do"));
+        var failing = new OrderService(failHistoryWrite(), new UserDao(dataSource), new OrderDao());
+        assertThrows(SQLException.class, () -> failing.cancelInternal(otherCustomer, readyQr, "Khách chưa đến"));
+        var ready = orders.internalDetail(readyQr).orElseThrow();
+        assertEquals("READY", ready.summary().receipt().status());
+        assertEquals("PAID", ready.summary().receipt().paymentStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND refunded_at IS NOT NULL", readyQr));
+
+        update("UPDATE users SET role = 'ADMIN' WHERE id = ?", otherCustomer);
+        var ids = List.of(cash, qr, readyQr);
+        var from = List.of("ORDERED", "PREPARING", "READY");
+        for (int i = 0; i < ids.size(); i++) {
+            long id = ids.get(i);
+            assertEquals(Cancellation.CANCELLED, orders.cancelInternal(otherCustomer, id, "  Khách không đến  "));
+            assertEquals(Cancellation.CONFLICT, orders.cancelInternal(otherCustomer, id, "Lý do khác"));
+            var detail = orders.internalDetail(id).orElseThrow();
+            assertNotNull(detail.cancelledAt());
+            assertEquals("CANCELLED", detail.summary().receipt().status());
+            assertEquals(id == cash ? "UNPAID" : "REFUNDED", detail.summary().receipt().paymentStatus());
+            assertEquals(id == cash ? 0 : 1,
+                    count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND refunded_at IS NOT NULL", id));
+            assertEquals(1, count("""
+                    SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND changed_by = ?
+                    AND from_status = ? AND to_status = 'CANCELLED' AND reason = 'Khách không đến'
+                    AND changed_at IS NOT NULL
+                    """, id, otherCustomer, from.get(i)));
+        }
+    }
+
+    @Test
+    void completionAndInternalCancellationCannotBothCommit() throws Exception {
+        long id = place(PaymentMethod.CASH);
+        update("UPDATE users SET role = 'STAFF' WHERE id = ?", otherCustomer);
+        assertTrue(orders.prepare(otherCustomer, id, Preparation.START));
+        assertTrue(orders.prepare(otherCustomer, id, Preparation.READY));
+        update("UPDATE users SET role = 'ADMIN' WHERE id = ?", customer);
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var completion = pool.submit(() -> {
+                start.await();
+                return orders.complete(otherCustomer, id);
+            });
+            var cancellation = pool.submit(() -> {
+                start.await();
+                return orders.cancelInternal(customer, id, "Khách không đến");
+            });
+            start.countDown();
+            boolean completed = completion.get(10, TimeUnit.SECONDS);
+            assertEquals(completed ? Cancellation.CONFLICT : Cancellation.CANCELLED,
+                    cancellation.get(10, TimeUnit.SECONDS));
+            var receipt = orders.internalDetail(id).orElseThrow().summary().receipt();
+            assertEquals(completed ? "COMPLETED" : "CANCELLED", receipt.status());
+            assertEquals(completed ? "PAID" : "UNPAID", receipt.paymentStatus());
+            assertEquals(1, count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND from_status = 'READY'", id));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     private long place(PaymentMethod method) throws SQLException {
         var cart = cart();
         String code = checkout.place(customer, cart.checkoutToken(), cart, method).orElseThrow().code();

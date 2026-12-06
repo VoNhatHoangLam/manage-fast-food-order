@@ -14,7 +14,9 @@ import java.sql.SQLException;
 import java.util.Locale;
 
 @WebServlet({"/staff/orders", "/staff/orders/detail", "/staff/orders/start", "/staff/orders/ready",
-        "/admin/orders", "/admin/orders/detail", "/admin/orders/start", "/admin/orders/ready"})
+        "/staff/orders/complete", "/staff/orders/cancel",
+        "/admin/orders", "/admin/orders/detail", "/admin/orders/start", "/admin/orders/ready",
+        "/admin/orders/complete", "/admin/orders/cancel"})
 public final class InternalOrderServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -33,13 +35,9 @@ public final class InternalOrderServlet extends HttpServlet {
         boolean staff = request.getAttribute("currentRole") == Role.STAFF;
         String root = staff ? "/staff/orders" : "/admin/orders";
         String action = request.getServletPath().substring(root.length());
-        Preparation step = switch (action) {
-            case "/start" -> Preparation.START;
-            case "/ready" -> Preparation.READY;
-            default -> null;
-        };
-        if (submit != (step != null)) {
-            response.setHeader("Allow", step == null ? "GET, HEAD" : "POST");
+        boolean write = !action.isEmpty() && !action.equals("/detail");
+        if (submit != write) {
+            response.setHeader("Allow", write ? "POST" : "GET, HEAD");
             response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
             return;
         }
@@ -62,21 +60,40 @@ public final class InternalOrderServlet extends HttpServlet {
             }
             if (submit) {
                 long actorId = (Long) request.getSession(false).getAttribute("userId");
-                if (orders.prepare(actorId, id, step)) {
+                String error = "Trạng thái hiện tại không cho phép thao tác này.";
+                int status = HttpServletResponse.SC_CONFLICT;
+                boolean changed;
+                switch (action) {
+                    case "/cancel" -> {
+                        var result = orders.cancelInternal(actorId, id, request.getParameter("reason"));
+                        changed = result == OrderService.Cancellation.CANCELLED;
+                        if (result == OrderService.Cancellation.INVALID_REASON) {
+                            status = HttpServletResponse.SC_BAD_REQUEST;
+                            error = "Nhập lý do hủy từ 1 đến " + OrderService.MAX_CANCEL_REASON + " ký tự.";
+                        }
+                    }
+                    case "/complete" -> {
+                        changed = orders.complete(actorId, id);
+                        error = "Chỉ có thể bàn giao đơn sẵn sàng nhận khi đã thanh toán đủ.";
+                    }
+                    case "/start" -> changed = orders.prepare(actorId, id, Preparation.START);
+                    case "/ready" -> changed = orders.prepare(actorId, id, Preparation.READY);
+                    default -> throw new IllegalStateException("Unknown order action: " + action);
+                }
+                if (changed) {
                     response.sendRedirect(request.getContextPath() + root + "/detail?id=" + id);
                     return;
                 }
+                response.setStatus(status);
+                request.setAttribute("error", error);
             }
             var detail = orders.internalDetail(id);
             if (detail.isEmpty()) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
-            if (submit) {
-                response.setStatus(HttpServletResponse.SC_CONFLICT);
-                request.setAttribute("error", "Trạng thái hiện tại không cho phép thao tác này.");
-            }
             request.setAttribute("order", detail.get());
+            request.setAttribute("maxCancelReason", OrderService.MAX_CANCEL_REASON);
             request.getRequestDispatcher("/WEB-INF/views/internal-order-detail.jsp").forward(request, response);
         } catch (SecurityException exception) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);

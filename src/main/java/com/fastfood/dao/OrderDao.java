@@ -90,7 +90,7 @@ public final class OrderDao {
 
     private Optional<CustomerOrder> readDetail(Connection connection, long orderId, Long customerId) throws SQLException {
         String sql = "SELECT " + SUMMARY_FIELDS + """
-                , o.customer_name_snapshot, o.customer_phone_snapshot, o.cancelled_at,
+                , o.customer_name_snapshot, o.customer_phone_snapshot, o.completed_at, o.cancelled_at,
                 i.product_name_snapshot, i.category_name_snapshot, i.unit_price, i.quantity, i.note, i.line_total
                 """ + WITH_PAYMENT + """
                 JOIN order_items i ON i.order_id = o.id WHERE o.id = ?
@@ -107,6 +107,7 @@ public final class OrderDao {
                 var summary = summary(rows);
                 String name = rows.getString("customer_name_snapshot");
                 String phone = rows.getString("customer_phone_snapshot");
+                var completedAt = rows.getTimestamp("completed_at");
                 var cancelledAt = rows.getTimestamp("cancelled_at");
                 var items = new ArrayList<CustomerOrder.Item>();
                 do {
@@ -114,7 +115,7 @@ public final class OrderDao {
                             rows.getString("category_name_snapshot"), rows.getBigDecimal("unit_price"),
                             rows.getInt("quantity"), rows.getString("note"), rows.getBigDecimal("line_total")));
                 } while (rows.next());
-                return Optional.of(new CustomerOrder(summary, name, phone, cancelledAt, List.copyOf(items)));
+                return Optional.of(new CustomerOrder(summary, name, phone, completedAt, cancelledAt, List.copyOf(items)));
             }
         }
     }
@@ -128,25 +129,28 @@ public final class OrderDao {
                 PaymentMethod.valueOf(rows.getString("method")), rows.getString("payment_status"));
     }
 
-    public Optional<String> lockStatus(Connection connection, long customerId, long orderId) throws SQLException {
-        String sql = "SELECT status FROM orders WHERE id = ? AND customer_id = ? FOR UPDATE";
+    public Optional<String> lockStatus(Connection connection, long orderId, Long customerId) throws SQLException {
+        String sql = "SELECT status FROM orders WHERE id = ?"
+                + (customerId == null ? "" : " AND customer_id = ?") + " FOR UPDATE";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, orderId);
-            statement.setLong(2, customerId);
+            if (customerId != null) {
+                statement.setLong(2, customerId);
+            }
             try (var rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(rows.getString("status")) : Optional.empty();
             }
         }
     }
 
-    public boolean cancelOrdered(Connection connection, long customerId, long orderId) throws SQLException {
+    public boolean cancel(Connection connection, long orderId, String fromStatus) throws SQLException {
         String sql = """
                 UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND customer_id = ? AND status = 'ORDERED'
+                WHERE id = ? AND status = ?
                 """;
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, orderId);
-            statement.setLong(2, customerId);
+            statement.setString(2, fromStatus);
             return statement.executeUpdate() == 1;
         }
     }
@@ -159,6 +163,22 @@ public final class OrderDao {
             statement.setLong(2, orderId);
             statement.setString(3, fromStatus);
             return statement.executeUpdate() == 1;
+        }
+    }
+
+    public boolean completeReady(Connection connection, long orderId) throws SQLException {
+        String sql = """
+                UPDATE orders o JOIN payments p ON p.order_id = o.id
+                SET o.status = 'COMPLETED', o.completed_at = CURRENT_TIMESTAMP,
+                    p.status = 'PAID',
+                    p.paid_at = CASE WHEN p.method = 'CASH' THEN CURRENT_TIMESTAMP ELSE p.paid_at END
+                WHERE o.id = ? AND o.status = 'READY' AND p.amount = o.total_amount
+                    AND ((p.method = 'CASH' AND p.status = 'UNPAID')
+                        OR (p.method = 'MOCK_QR' AND p.status = 'PAID' AND p.paid_at IS NOT NULL))
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            return statement.executeUpdate() > 0;
         }
     }
 

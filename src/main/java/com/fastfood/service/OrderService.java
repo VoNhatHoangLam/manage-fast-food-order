@@ -6,6 +6,7 @@ import com.fastfood.model.CustomerOrder;
 import com.fastfood.model.Role;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
@@ -51,10 +52,7 @@ public final class OrderService {
 
     public boolean prepare(long actorId, long orderId, Preparation step) throws SQLException {
         return JdbcTransaction.run(dataSource, connection -> {
-            var role = users.lockActiveRole(connection, actorId).orElseThrow(SecurityException::new);
-            if (role != Role.STAFF && role != Role.ADMIN) {
-                throw new SecurityException();
-            }
+            requireInternalActor(connection, actorId);
             if (!orders.updateStatus(connection, orderId, step.from, step.to)) {
                 return false;
             }
@@ -63,25 +61,64 @@ public final class OrderService {
         });
     }
 
+    public boolean complete(long actorId, long orderId) throws SQLException {
+        return JdbcTransaction.run(dataSource, connection -> {
+            requireInternalActor(connection, actorId);
+            var status = orders.lockStatus(connection, orderId, null);
+            if (status.isEmpty()) {
+                return false;
+            }
+            if (status.get().equals("COMPLETED")) {
+                return true;
+            }
+            if (!status.get().equals("READY") || !orders.completeReady(connection, orderId)) {
+                return false;
+            }
+            orders.recordStatusChange(connection, orderId, "READY", "COMPLETED", actorId, null);
+            return true;
+        });
+    }
+
     public Cancellation cancel(long customerId, long orderId, String input) throws SQLException {
+        return cancelOrder(customerId, orderId, input, false);
+    }
+
+    public Cancellation cancelInternal(long actorId, long orderId, String input) throws SQLException {
+        return cancelOrder(actorId, orderId, input, true);
+    }
+
+    private Cancellation cancelOrder(long actorId, long orderId, String input, boolean internal) throws SQLException {
         String reason = input == null ? "" : input.strip();
-        if (reason.codePointCount(0, reason.length()) > MAX_CANCEL_REASON) {
+        if ((internal && reason.isEmpty()) || reason.codePointCount(0, reason.length()) > MAX_CANCEL_REASON) {
             return Cancellation.INVALID_REASON;
         }
         return JdbcTransaction.run(dataSource, connection -> {
-            users.lockActiveCustomer(connection, customerId).orElseThrow(SecurityException::new);
-            var status = orders.lockStatus(connection, customerId, orderId);
+            if (internal) {
+                requireInternalActor(connection, actorId);
+            } else {
+                users.lockActiveCustomer(connection, actorId).orElseThrow(SecurityException::new);
+            }
+            var status = orders.lockStatus(connection, orderId, internal ? null : actorId);
             if (status.isEmpty()) {
                 return Cancellation.NOT_FOUND;
             }
-            if (!status.get().equals("ORDERED") || !orders.cancelOrdered(connection, customerId, orderId)) {
+            String from = status.get();
+            boolean cancellable = from.equals("ORDERED") || (internal && (from.equals("PREPARING") || from.equals("READY")));
+            if (!cancellable || !orders.cancel(connection, orderId, from)) {
                 return Cancellation.CONFLICT;
             }
             orders.refundPaidQr(connection, orderId);
-            orders.recordStatusChange(connection, orderId, "ORDERED", "CANCELLED", customerId,
+            orders.recordStatusChange(connection, orderId, from, "CANCELLED", actorId,
                     reason.isEmpty() ? null : reason);
             return Cancellation.CANCELLED;
         });
+    }
+
+    private void requireInternalActor(Connection connection, long actorId) throws SQLException {
+        var role = users.lockActiveRole(connection, actorId).orElseThrow(SecurityException::new);
+        if (role != Role.STAFF && role != Role.ADMIN) {
+            throw new SecurityException();
+        }
     }
 
     public enum Cancellation {

@@ -73,3 +73,9 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 1. Đăng nhập Staff và mở `/fastfood/staff/orders`, sau đó đăng nhập Admin và mở `/fastfood/admin/orders`. Cả hai thấy đơn của các Customer khác nhau. Tìm bằng mã đơn đầy đủ, lọc trạng thái và chuyển trang khi có hơn 20 kết quả. Mở chi tiết và xác nhận trạng thái đơn giữ nguyên. Customer truy cập mỗi URL nội bộ sẽ nhận 403.
 2. Trong chi tiết đơn **Đã đặt**, chọn **Bắt đầu chế biến**, rồi chọn **Đánh dấu sẵn sàng**. Kiểm tra `order_status_history` có hai lượt chuyển hợp lệ với người thao tác và trạng thái thanh toán vẫn giữ nguyên.
 3. Mở cùng một đơn **Đã đặt** trong hai phiên Staff và Customer. Gửi thao tác bắt đầu chế biến và hủy gần như đồng thời. Chỉ một thao tác thành công.
+
+## Nghiệm thu bàn giao và hủy đơn nội bộ (Phase 14–15)
+
+1. Đưa một đơn tiền mặt và một đơn QR đã thanh toán đến trạng thái **Sẵn sàng nhận**. Với đơn tiền mặt, kiểm tra số tiền rồi chọn **Đã thu đủ … và bàn giao**. Với đơn QR, chọn **Xác nhận đã bàn giao**. Cả hai đơn chuyển **Đã hoàn thành**, có thời điểm hoàn thành và thanh toán **Đã thanh toán**. Gửi lại cùng yêu cầu bàn giao không tạo thêm bản ghi lịch sử.
+2. Đăng nhập Staff hoặc Admin và hủy đơn ở từng trạng thái **Đã đặt**, **Đang chế biến** và **Sẵn sàng nhận**. Lý do chỉ gồm khoảng trắng hoặc dài quá 500 ký tự bị từ chối. Kiểm tra thời điểm hủy trên chi tiết và lý do, người thao tác trong `order_status_history`.
+3. Đơn QR đã trả tiền chuyển **Đã hoàn tiền mô phỏng** khi bị hủy. Đơn tiền mặt chưa thu vẫn **Chưa thanh toán**. Thử gửi yêu cầu hủy cho đơn đã hoàn thành hoặc đã hủy và xác nhận thao tác bị từ chối.

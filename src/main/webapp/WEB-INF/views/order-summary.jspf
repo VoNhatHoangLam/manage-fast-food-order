@@ -2,6 +2,9 @@
     <div class="editor cart-line">
         <p><span class="status"><c:out value="${receipt.statusLabel}" /></span></p>
         <p>Đặt lúc <fmt:formatDate value="${order.summary.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
+        <c:if test="${not empty order.completedAt}">
+            <p>Hoàn thành lúc <fmt:formatDate value="${order.completedAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
+        </c:if>
         <c:if test="${not empty order.cancelledAt}">
             <p>Hủy lúc <fmt:formatDate value="${order.cancelledAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></p>
         </c:if>
