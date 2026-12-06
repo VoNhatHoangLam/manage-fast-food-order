@@ -8,7 +8,11 @@ import javax.sql.DataSource;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class CatalogDao {
@@ -101,6 +105,29 @@ public final class CatalogDao {
             try (var rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(product(rows)) : Optional.empty();
             }
+        }
+    }
+
+    public Map<Long, Product> availableProducts(Collection<Long> ids) throws SQLException {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        String sql = PRODUCT_SELECT + " AND p.status = 'AVAILABLE' AND p.id IN ("
+                + String.join(",", Collections.nCopies(ids.size(), "?")) + ")";
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(sql)) {
+            int next = 1;
+            for (long id : ids) {
+                statement.setLong(next++, id);
+            }
+            var products = new HashMap<Long, Product>();
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    Product product = product(rows);
+                    products.put(product.id(), product);
+                }
+            }
+            return products;
         }
     }
 

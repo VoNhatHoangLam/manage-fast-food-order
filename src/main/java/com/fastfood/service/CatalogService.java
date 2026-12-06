@@ -11,7 +11,9 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class CatalogService {
@@ -53,6 +55,10 @@ public final class CatalogService {
 
     public Optional<Product> product(boolean publicOnly, long id) throws SQLException {
         return catalog.product(publicOnly, id);
+    }
+
+    public Map<Long, Product> availableProducts(Collection<Long> ids) throws SQLException {
+        return catalog.availableProducts(ids);
     }
 
     public boolean saveProduct(ProductInput input, InputStream upload) throws SQLException, IOException {

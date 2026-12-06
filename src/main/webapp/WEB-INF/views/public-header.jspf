@@ -5,6 +5,9 @@
         <a href="<c:url value="/menu" />">Thực đơn</a>
         <c:choose>
             <c:when test="${not empty currentRole}">
+                <c:if test="${currentRole == 'CUSTOMER'}">
+                    <a href="<c:url value="/cart" />">Giỏ hàng</a>
+                </c:if>
                 <c:set var="accountPath" value="${currentRole == 'ADMIN' ? '/admin' : (currentRole == 'STAFF' ? '/staff' : '/account')}" />
                 <a href="<c:url value="${accountPath}" />">Tài khoản</a>
                 <%@ include file="/WEB-INF/views/logout.jspf" %>

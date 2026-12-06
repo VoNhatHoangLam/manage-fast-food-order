@@ -91,6 +91,13 @@ input:not([type="checkbox"]), select, textarea {
 .notice { border-color: #a9ceb3; }
 .notice.error { color: #8f1c18; border-color: #e8a59f; }
 
+.cart-form { display: grid; gap: .65rem; justify-items: start; margin-top: 1rem; }
+.cart-form label { width: min(100%, 28rem); }
+.cart-form input[type="number"] { width: 6rem; }
+.cart-line { margin-block: 1rem; }
+.cart-line .actions { margin-top: .85rem; }
+.cart-line p { overflow-wrap: anywhere; }
+
 .admin { --background: #f4f6f9; --ink: #202935; --accent: #174e70; --muted: #4c5a68; --line: #ccd6e0; }
 .admin-header { background: #1d2c3b; color: #fff; }
 .admin-header .brand { color: #fff; }
