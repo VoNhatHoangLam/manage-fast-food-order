@@ -32,25 +32,11 @@ public final class CheckoutService {
             return Optional.empty();
         }
         synchronized (cart) {
-            try (var connection = dataSource.getConnection()) {
-                connection.setAutoCommit(false);
-                Optional<OrderReceipt> receipt;
-                try {
-                    receipt = place(connection, customerId, token, cart, method);
-                    connection.commit();
-                } catch (SQLException | RuntimeException exception) {
-                    try {
-                        connection.rollback();
-                    } catch (SQLException rollbackFailure) {
-                        exception.addSuppressed(rollbackFailure);
-                    }
-                    throw exception;
-                }
-                if (receipt.isPresent()) {
-                    cart.completeCheckout(token);
-                }
-                return receipt;
+            var receipt = JdbcTransaction.run(dataSource, connection -> place(connection, customerId, token, cart, method));
+            if (receipt.isPresent()) {
+                cart.completeCheckout(token);
             }
+            return receipt;
         }
     }
 

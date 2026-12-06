@@ -1,17 +1,24 @@
 package com.fastfood.dao;
 
+import com.fastfood.model.CustomerOrder;
 import com.fastfood.model.OrderReceipt;
 import com.fastfood.model.PaymentMethod;
 import com.fastfood.model.Product;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 public final class OrderDao {
+    private static final String RECEIPT_FIELDS = "o.order_code, o.status, o.total_amount, p.method, p.status AS payment_status";
+    private static final String SUMMARY_FIELDS = RECEIPT_FIELDS + ", o.id, o.created_at";
+    private static final String WITH_PAYMENT = " FROM orders o JOIN payments p ON p.order_id = o.id ";
+
     public Optional<OrderReceipt> findByCode(Connection connection, long customerId, String code) throws SQLException {
         return findReceipt(connection, customerId, "o.order_code", code);
     }
@@ -22,19 +29,101 @@ public final class OrderDao {
 
     private static Optional<OrderReceipt> findReceipt(Connection connection, long customerId, String field, String value)
             throws SQLException {
-        String sql = """
-                SELECT o.order_code, o.status, o.total_amount, p.method, p.status AS payment_status
-                FROM orders o JOIN payments p ON p.order_id = o.id
-                WHERE o.customer_id = ? AND
-                """ + field + " = ?";
+        String sql = "SELECT " + RECEIPT_FIELDS + WITH_PAYMENT + "WHERE o.customer_id = ? AND " + field + " = ?";
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, customerId);
             statement.setString(2, value);
             try (var rows = statement.executeQuery()) {
-                return rows.next() ? Optional.of(new OrderReceipt(rows.getString("order_code"), rows.getString("status"),
-                        rows.getBigDecimal("total_amount"), PaymentMethod.valueOf(rows.getString("method")),
-                        rows.getString("payment_status"))) : Optional.empty();
+                return rows.next() ? Optional.of(receipt(rows)) : Optional.empty();
             }
+        }
+    }
+
+    public List<CustomerOrder.Summary> listByCustomer(Connection connection, long customerId) throws SQLException {
+        String sql = "SELECT " + SUMMARY_FIELDS + WITH_PAYMENT
+                + "WHERE o.customer_id = ? ORDER BY o.created_at DESC, o.id DESC";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, customerId);
+            try (var rows = statement.executeQuery()) {
+                var orders = new ArrayList<CustomerOrder.Summary>();
+                while (rows.next()) {
+                    orders.add(summary(rows));
+                }
+                return orders;
+            }
+        }
+    }
+
+    public Optional<CustomerOrder> findDetail(Connection connection, long customerId, long orderId) throws SQLException {
+        String sql = "SELECT " + SUMMARY_FIELDS + """
+                , o.customer_name_snapshot, o.customer_phone_snapshot, o.cancelled_at,
+                i.product_name_snapshot, i.category_name_snapshot, i.unit_price, i.quantity, i.note, i.line_total
+                """ + WITH_PAYMENT + """
+                JOIN order_items i ON i.order_id = o.id
+                WHERE o.customer_id = ? AND o.id = ? ORDER BY i.id
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, customerId);
+            statement.setLong(2, orderId);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return Optional.empty();
+                }
+                var summary = summary(rows);
+                String name = rows.getString("customer_name_snapshot");
+                String phone = rows.getString("customer_phone_snapshot");
+                var cancelledAt = rows.getTimestamp("cancelled_at");
+                var items = new ArrayList<CustomerOrder.Item>();
+                do {
+                    items.add(new CustomerOrder.Item(rows.getString("product_name_snapshot"),
+                            rows.getString("category_name_snapshot"), rows.getBigDecimal("unit_price"),
+                            rows.getInt("quantity"), rows.getString("note"), rows.getBigDecimal("line_total")));
+                } while (rows.next());
+                return Optional.of(new CustomerOrder(summary, name, phone, cancelledAt, List.copyOf(items)));
+            }
+        }
+    }
+
+    private static CustomerOrder.Summary summary(ResultSet rows) throws SQLException {
+        return new CustomerOrder.Summary(rows.getLong("id"), receipt(rows), rows.getTimestamp("created_at"));
+    }
+
+    private static OrderReceipt receipt(ResultSet rows) throws SQLException {
+        return new OrderReceipt(rows.getString("order_code"), rows.getString("status"), rows.getBigDecimal("total_amount"),
+                PaymentMethod.valueOf(rows.getString("method")), rows.getString("payment_status"));
+    }
+
+    public Optional<String> lockStatus(Connection connection, long customerId, long orderId) throws SQLException {
+        String sql = "SELECT status FROM orders WHERE id = ? AND customer_id = ? FOR UPDATE";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            statement.setLong(2, customerId);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? Optional.of(rows.getString("status")) : Optional.empty();
+            }
+        }
+    }
+
+    public boolean cancelOrdered(Connection connection, long customerId, long orderId) throws SQLException {
+        String sql = """
+                UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND customer_id = ? AND status = 'ORDERED'
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            statement.setLong(2, customerId);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    public void refundPaidQr(Connection connection, long orderId) throws SQLException {
+        String sql = """
+                UPDATE payments SET status = 'REFUNDED', refunded_at = CURRENT_TIMESTAMP
+                WHERE order_id = ? AND method = 'MOCK_QR' AND status = 'PAID'
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            statement.executeUpdate();
         }
     }
 
@@ -56,13 +145,24 @@ public final class OrderDao {
             statement.setString(5, paymentStatus);
             statement.executeUpdate();
         }
-        String historySql = "INSERT INTO order_status_history (order_id, to_status, changed_by) VALUES (?, 'ORDERED', ?)";
-        try (var statement = connection.prepareStatement(historySql)) {
+        recordStatusChange(connection, orderId, null, "ORDERED", customerId, null);
+        return new OrderReceipt(code, "ORDERED", total, method, paymentStatus);
+    }
+
+    public void recordStatusChange(Connection connection, long orderId, String fromStatus, String toStatus,
+                                   long actorId, String reason) throws SQLException {
+        String sql = """
+                INSERT INTO order_status_history (order_id, from_status, to_status, changed_by, reason)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, orderId);
-            statement.setLong(2, customerId);
+            statement.setString(2, fromStatus);
+            statement.setString(3, toStatus);
+            statement.setLong(4, actorId);
+            statement.setString(5, reason);
             statement.executeUpdate();
         }
-        return new OrderReceipt(code, "ORDERED", total, method, paymentStatus);
     }
 
     private static long insertOrder(Connection connection, long customerId, UserDao.CustomerContact customer,

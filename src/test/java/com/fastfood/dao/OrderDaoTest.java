@@ -1,12 +1,14 @@
 package com.fastfood.dao;
 
 import com.fastfood.config.DatabaseConfig;
+import com.fastfood.model.Category;
 import com.fastfood.model.PaymentMethod;
 import com.fastfood.model.Product;
 import com.fastfood.model.ProductStatus;
-import com.fastfood.model.Category;
 import com.fastfood.service.Cart;
 import com.fastfood.service.CheckoutService;
+import com.fastfood.service.OrderService;
+import com.fastfood.service.OrderService.Cancellation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,19 +21,23 @@ import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfEnvironmentVariable(named = "FASTFOOD_TEST_DATABASE", matches = "true")
-class CheckoutDaoTest {
+class OrderDaoTest {
     private DataSource dataSource;
     private CheckoutService checkout;
+    private OrderService orders;
     private Product product;
     private long customer;
     private long otherCustomer;
@@ -42,6 +48,7 @@ class CheckoutDaoTest {
     void createFixture() throws SQLException {
         dataSource = DatabaseConfig.fromEnvironment();
         checkout = service(dataSource);
+        orders = new OrderService(dataSource, new UserDao(dataSource), new OrderDao());
         String suffix = UUID.randomUUID().toString().substring(0, 12).replace("-", "");
         var users = new UserDao(dataSource);
         assertTrue(users.createCustomer("buyer_" + suffix, "unused", "Khách A", "0901234567"));
@@ -103,6 +110,24 @@ class CheckoutDaoTest {
         update("UPDATE products SET name = 'Món mới', price = 99000 WHERE id = ?", product.id());
         update("UPDATE categories SET name = CONCAT(name, ' mới') WHERE id = ?", category);
         update("UPDATE users SET full_name = 'Tên mới', phone = '0900000000' WHERE id = ?", customer);
+        var history = orders.list(customer);
+        assertEquals(List.of(qr.code(), code), history.stream().map(order -> order.receipt().code()).toList());
+        assertTrue(orders.list(otherCustomer).isEmpty());
+        long cashId = history.get(1).id();
+        assertTrue(orders.detail(otherCustomer, cashId).isEmpty());
+        assertTrue(orders.detail(customer, Long.MAX_VALUE).isEmpty());
+        var detail = orders.detail(customer, cashId).orElseThrow();
+        assertNotNull(detail.summary().createdAt());
+        assertEquals("Khách A", detail.customerName());
+        assertEquals("0901234567", detail.customerPhone());
+        assertEquals(1, detail.items().size());
+        var item = detail.items().get(0);
+        assertEquals("Gà giòn", item.name());
+        assertEquals(categoryName, item.categoryName());
+        assertEquals("Ít cay", item.note());
+        assertEquals(2, item.quantity());
+        assertEquals(BigDecimal.valueOf(35000), item.unitPrice());
+        assertEquals(BigDecimal.valueOf(70000), item.subtotal());
         assertEquals(2, count("SELECT COUNT(*) FROM orders WHERE customer_id = ?", customer));
         assertEquals(1, count("""
                 SELECT COUNT(*) FROM orders o JOIN order_items i ON i.order_id = o.id
@@ -143,7 +168,77 @@ class CheckoutDaoTest {
     void rollsBackOrderItemsAndPaymentWhenHistoryWriteFails() throws SQLException {
         var cart = cart();
         String token = cart.checkoutToken();
-        var failingCheckout = service(new MariaDbDataSource() {
+        var failingCheckout = service(failHistoryWrite());
+        assertThrows(SQLException.class, () -> failingCheckout.place(customer, token, cart, PaymentMethod.MOCK_QR));
+        assertEquals(0, count("SELECT COUNT(*) FROM orders WHERE customer_id = ?", customer));
+        assertEquals(0, count("SELECT COUNT(*) FROM order_items WHERE product_id = ?", product.id()));
+        assertEquals(BigDecimal.valueOf(70000), cart.total());
+        assertTrue(cart.matchesCheckout(token));
+        assertTrue(checkout.place(customer, token, cart, PaymentMethod.MOCK_QR).isPresent());
+    }
+
+    @Test
+    void cancelsCashAndRefundsQrOnlyOnceForTheOwner() throws Exception {
+        long cash = place(PaymentMethod.CASH);
+        long qr = place(PaymentMethod.MOCK_QR);
+        assertEquals(Cancellation.NOT_FOUND, orders.cancel(otherCustomer, qr, ""));
+        assertEquals(Cancellation.INVALID_REASON, orders.cancel(customer, qr, "x".repeat(501)));
+        assertEquals(Cancellation.CANCELLED, orders.cancel(customer, cash, null));
+
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> orders.cancel(customer, qr, " Bận việc "));
+            var replay = pool.submit(() -> orders.cancel(customer, qr, " Bận việc "));
+            assertEquals(Set.of(Cancellation.CANCELLED, Cancellation.CONFLICT),
+                    Set.copyOf(List.of(first.get(10, TimeUnit.SECONDS), replay.get(10, TimeUnit.SECONDS))));
+        } finally {
+            pool.shutdownNow();
+        }
+
+        var cashOrder = orders.detail(customer, cash).orElseThrow();
+        assertEquals("CANCELLED", cashOrder.summary().receipt().status());
+        assertEquals("UNPAID", cashOrder.summary().receipt().paymentStatus());
+        assertNotNull(cashOrder.cancelledAt());
+        var qrOrder = orders.detail(customer, qr).orElseThrow();
+        assertEquals("CANCELLED", qrOrder.summary().receipt().status());
+        assertEquals("REFUNDED", qrOrder.summary().receipt().paymentStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND refunded_at IS NOT NULL", qr));
+        assertEquals(0, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND refunded_at IS NOT NULL", cash));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND from_status = 'ORDERED'
+                AND to_status = 'CANCELLED' AND changed_by = ? AND reason = 'Bận việc' AND changed_at IS NOT NULL
+                """, qr, customer));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND from_status = 'ORDERED'
+                AND to_status = 'CANCELLED' AND changed_by = ? AND reason IS NULL
+                """, cash, customer));
+    }
+
+    @Test
+    void rejectsNonOrderedStatusesAndRollsBackCancellationWhenHistoryFails() throws SQLException {
+        long id = place(PaymentMethod.MOCK_QR);
+        for (String status : List.of("PREPARING", "READY", "COMPLETED", "CANCELLED")) {
+            update("UPDATE orders SET status = ? WHERE id = ?", status, id);
+            assertEquals(Cancellation.CONFLICT, orders.cancel(customer, id, ""));
+        }
+        update("UPDATE orders SET status = 'ORDERED' WHERE id = ?", id);
+        var failing = new OrderService(failHistoryWrite(), new UserDao(dataSource), new OrderDao());
+        assertThrows(SQLException.class, () -> failing.cancel(customer, id, ""));
+        assertEquals(1, count("SELECT COUNT(*) FROM orders WHERE id = ? AND status = 'ORDERED' AND cancelled_at IS NULL", id));
+        assertEquals(1, count("SELECT COUNT(*) FROM payments WHERE order_id = ? AND status = 'PAID' AND refunded_at IS NULL", id));
+        assertEquals(0, count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ? AND to_status = 'CANCELLED'", id));
+        update("UPDATE users SET account_status = 'LOCKED' WHERE id = ?", customer);
+        assertThrows(SecurityException.class, () -> orders.cancel(customer, id, ""));
+    }
+
+    private long place(PaymentMethod method) throws SQLException {
+        var cart = cart();
+        String code = checkout.place(customer, cart.checkoutToken(), cart, method).orElseThrow().code();
+        return orders.list(customer).stream().filter(order -> order.receipt().code().equals(code)).findFirst().orElseThrow().id();
+    }
+
+    private DataSource failHistoryWrite() {
+        return new MariaDbDataSource() {
             @Override
             public Connection getConnection() throws SQLException {
                 var connection = dataSource.getConnection();
@@ -160,13 +255,7 @@ class CheckoutDaoTest {
                             }
                         });
             }
-        });
-        assertThrows(SQLException.class, () -> failingCheckout.place(customer, token, cart, PaymentMethod.MOCK_QR));
-        assertEquals(0, count("SELECT COUNT(*) FROM orders WHERE customer_id = ?", customer));
-        assertEquals(0, count("SELECT COUNT(*) FROM order_items WHERE product_id = ?", product.id()));
-        assertEquals(BigDecimal.valueOf(70000), cart.total());
-        assertTrue(cart.matchesCheckout(token));
-        assertTrue(checkout.place(customer, token, cart, PaymentMethod.MOCK_QR).isPresent());
+        };
     }
 
     private Cart cart() {

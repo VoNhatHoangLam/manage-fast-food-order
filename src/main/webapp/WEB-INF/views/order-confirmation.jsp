@@ -25,7 +25,10 @@
             <c:when test="${receipt.paymentStatus == 'UNPAID'}"><p>Trả tiền mặt tại cửa hàng khi nhận món.</p></c:when>
         </c:choose>
     </section>
-    <a class="button" href="<c:url value="/menu" />">Về thực đơn</a>
+    <div class="actions">
+        <a class="button" href="<c:url value="/orders" />">Xem đơn hàng của tôi</a>
+        <a class="button secondary" href="<c:url value="/menu" />">Về thực đơn</a>
+    </div>
 </main>
 </body>
 </html>

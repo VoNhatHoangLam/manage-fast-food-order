@@ -8,4 +8,24 @@ public record OrderReceipt(String code, String status, BigDecimal total, Payment
     public BigDecimal getTotal() { return total; }
     public PaymentMethod getMethod() { return method; }
     public String getPaymentStatus() { return paymentStatus; }
+
+    public String getStatusLabel() {
+        return switch (status) {
+            case "ORDERED" -> "Đã đặt";
+            case "PREPARING" -> "Đang chế biến";
+            case "READY" -> "Sẵn sàng nhận";
+            case "COMPLETED" -> "Đã hoàn thành";
+            case "CANCELLED" -> "Đã hủy";
+            default -> status;
+        };
+    }
+
+    public String getPaymentStatusLabel() {
+        return switch (paymentStatus) {
+            case "UNPAID" -> "Chưa thanh toán";
+            case "PAID" -> "Đã thanh toán";
+            case "REFUNDED" -> "Đã hoàn tiền mô phỏng";
+            default -> paymentStatus;
+        };
+    }
 }

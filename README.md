@@ -61,3 +61,9 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 2. Đăng nhập Customer, thêm món vào giỏ và mở `/fastfood/checkout`. Nếu giá đã đổi, xác nhận giá mới trước khi chọn cách thanh toán.
 3. Chọn **Đặt đơn · Trả tiền khi nhận** và kiểm tra mã đơn. Đơn ở trạng thái `ORDERED`, với thanh toán `CASH` và `UNPAID`.
 4. Tạo giỏ mới và mở **Thanh toán QR mô phỏng**. Quay lại checkout trước khi xác nhận để kiểm tra giỏ vẫn còn. Sau khi xác nhận, đơn ở trạng thái `ORDERED`, với thanh toán `MOCK_QR` và `PAID`.
+
+## Nghiệm thu lịch sử và hủy đơn (Phase 10–11)
+
+1. Đăng nhập Customer và mở `/fastfood/orders`. Mở chi tiết một đơn rồi đổi tên, giá hoặc danh mục của món trong Admin. Khi tải lại chi tiết, thông tin món và giá lúc đặt vẫn giữ nguyên.
+2. Đăng nhập một Customer khác và mở URL chi tiết của đơn vừa xem. Ứng dụng trả 404.
+3. Hủy đơn tiền mặt và đơn QR khi còn ở trạng thái **Đã đặt**. Cả hai đơn chuyển **Đã hủy**. Tiền mặt vẫn **Chưa thanh toán** và QR chuyển **Đã hoàn tiền mô phỏng**.
