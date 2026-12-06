@@ -10,27 +10,27 @@
     <title>${employees ? 'Chi tiết nhân viên' : 'Chi tiết khách hàng'} | Giòn Lửa</title>
     <link rel="stylesheet" href="<c:url value="/assets/catalog.css" />">
 </head>
-<body>
+<body class="admin">
 <%@ include file="/WEB-INF/views/admin-header.jspf" %>
-<main class="shell page">
+<main class="shell page admin-account">
     <p><a href="<c:url value="${listPath}" />">Quay lại danh sách ${employees ? 'nhân viên' : 'khách hàng'}</a></p>
     <h1><c:out value="${managed.fullName}" /></h1>
     <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
-    <c:if test="${param.saved == '1' and empty error}"><p class="notice" role="status">Đã cập nhật tài khoản.</p></c:if>
+    <c:if test="${param.saved == '1' and empty error}"><p class="notice success" role="status">Đã cập nhật tài khoản.</p></c:if>
     <c:url var="detailUrl" value="${listPath}/detail"><c:param name="id" value="${managed.id}" /></c:url>
     <section class="editor">
         <h2>Tài khoản</h2>
-        <dl>
-            <dt>Tên đăng nhập</dt><dd><c:out value="${managed.username}" /></dd>
-            <dt>Điện thoại</dt><dd><c:out value="${managed.phone}" /></dd>
-            <c:if test="${employees}"><dt>Vai trò</dt><dd>${managed.role == 'ADMIN' ? 'Quản trị' : 'Nhân viên'}</dd></c:if>
-            <dt>Trạng thái</dt><dd>${managed.locked ? 'Đã khóa' : 'Hoạt động'}</dd>
+        <dl class="account-facts">
+            <div><dt>Tên đăng nhập</dt><dd><c:out value="${managed.username}" /></dd></div>
+            <div><dt>Điện thoại</dt><dd><c:out value="${managed.phone}" /></dd></div>
+            <c:if test="${employees}"><div><dt>Vai trò</dt><dd>${managed.role == 'ADMIN' ? 'Quản trị' : 'Nhân viên'}</dd></div></c:if>
+            <div><dt>Trạng thái</dt><dd><span class="status ${managed.locked ? 'status-danger' : 'status-success'}">${managed.locked ? 'Đã khóa' : 'Hoạt động'}</span></dd></div>
         </dl>
         <c:if test="${managed.id != actorId}">
             <form method="post" action="<c:out value="${detailUrl}" />">
                 <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
                 <div class="actions">
-                    <button type="submit" class="secondary" name="action" value="${managed.locked ? 'UNLOCK' : 'LOCK'}">
+                    <button type="submit" class="${managed.locked ? 'secondary' : 'delete'}" name="action" value="${managed.locked ? 'UNLOCK' : 'LOCK'}">
                         ${managed.locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
                     </button>
                     <c:if test="${employees}">
@@ -72,7 +72,7 @@
                 <c:choose>
                     <c:when test="${empty orders}"><p>Khách hàng chưa có đơn hàng.</p></c:when>
                     <c:otherwise>
-                        <div class="table-scroll">
+                        <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Bảng lịch sử mua hàng">
                             <table>
                                 <thead><tr><th scope="col">Mã đơn</th><th scope="col">Ngày đặt</th><th scope="col">Trạng thái</th>
                                     <th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th></tr></thead>
@@ -82,7 +82,7 @@
                                     <tr>
                                         <th scope="row"><a href="<c:out value="${orderUrl}" />"><c:out value="${order.receipt.code}" /></a></th>
                                         <td><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></td>
-                                        <td><c:out value="${order.receipt.statusLabel}" /></td>
+                                        <td><span class="status" data-status="${order.receipt.status}"><c:out value="${order.receipt.statusLabel}" /></span></td>
                                         <td><c:out value="${order.receipt.paymentStatusLabel}" /></td>
                                         <td><fmt:formatNumber value="${order.receipt.total}" pattern="#,##0" /> ₫</td>
                                     </tr>

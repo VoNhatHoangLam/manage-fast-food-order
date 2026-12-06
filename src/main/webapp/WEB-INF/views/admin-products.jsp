@@ -21,7 +21,7 @@
             <c:choose>
                 <c:when test="${empty products}"><p class="empty">Không tìm thấy món.</p></c:when>
                 <c:otherwise>
-                    <div class="table-scroll"><table>
+                    <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Bảng món ăn"><table>
                         <thead><tr><th scope="col">Món ăn</th><th scope="col">Giá</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                         <tbody>
                         <c:forEach var="product" items="${products}">
@@ -29,10 +29,10 @@
                                 <th scope="row"><c:out value="${product.name}" />
                                     <span class="muted table-category"><c:out value="${product.categoryName}" /></span></th>
                                 <td class="nowrap"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</td>
-                                <td><span class="status"><c:out value="${product.status.label}" /></span></td>
+                                <td><span class="status${product.status == 'AVAILABLE' ? ' status-success' : ''}"><c:out value="${product.status.label}" /></span></td>
                                 <td><c:url var="editUrl" value="/admin/products"><c:param name="edit" value="${product.id}" /></c:url>
                                         <div class="actions">
-                                            <a href="<c:out value="${editUrl}" />">Xem / sửa</a>
+                                            <a href="<c:out value="${editUrl}" />#product-editor">Xem / sửa</a>
                                             <form method="post" action="<c:url value="/admin/products" />" onsubmit="return confirm('Xóa món khỏi danh sách đang quản lý?')">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="action" value="delete">
@@ -48,7 +48,7 @@
             </c:choose>
             <%@ include file="/WEB-INF/views/catalog-pagination.jspf" %>
         </section>
-        <section class="editor">
+        <section class="editor" id="product-editor">
             <c:set var="posted" value="${param.action == 'save'}" />
             <c:set var="editingId" value="${posted ? param.id : editing.id}" />
             <c:set var="formCategory" value="${posted ? param.categoryId : editing.categoryId}" />

@@ -1,15 +1,15 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:choose>
     <c:when test="${staffWorkspace}">
-        <header class="staff-header">
+        <header class="staff-header"><div class="shell header-inner">
             <a class="brand" href="<c:url value="/staff/orders" />">Giòn Lửa</a>
             <nav aria-label="Điều hướng nhân viên">
-                <a href="<c:url value="/staff/orders" />">Đơn tại quầy</a>
+                <a href="<c:url value="/staff/orders" />" aria-current="location">Đơn tại quầy</a>
                 <a href="<c:url value="/account/profile" />">Hồ sơ</a>
                 <a href="<c:url value="/" />">Trang bán hàng</a>
                 <%@ include file="/WEB-INF/views/logout.jspf" %>
             </nav>
-        </header>
+        </div></header>
     </c:when>
     <c:otherwise>
         <%@ include file="/WEB-INF/views/admin-header.jspf" %>

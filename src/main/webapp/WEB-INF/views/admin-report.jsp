@@ -15,7 +15,7 @@
 <main class="shell page">
     <h1>Thống kê bán hàng</h1>
     <p class="muted">Giờ Việt Nam. Đơn hàng tính theo ngày tạo. Doanh thu tính theo ngày hoàn thành của đơn đã thanh toán.</p>
-    <form class="filters" method="get" action="<c:url value="${reportPath}" />">
+    <form class="filters workspace-filters" method="get" action="<c:url value="${reportPath}" />">
         <label>Từ ngày <input type="date" name="from" value="<c:out value="${from}" />" required></label>
         <label>Đến ngày <input type="date" name="to" value="<c:out value="${to}" />" required></label>
         <label>Nhóm doanh thu theo
@@ -38,7 +38,7 @@
     <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
     <c:if test="${not empty report}">
         <dl class="report-metrics">
-            <div class="editor"><dt>Doanh thu</dt><dd><fmt:formatNumber value="${report.revenue()}" /> ₫</dd></div>
+            <div class="editor report-revenue"><dt>Doanh thu</dt><dd><fmt:formatNumber value="${report.revenue()}" /> ₫</dd></div>
             <div class="editor"><dt>Đơn tạo trong kỳ</dt><dd><fmt:formatNumber value="${report.orders()}" /></dd></div>
             <div class="editor"><dt>Tổng số khách hàng</dt><dd><fmt:formatNumber value="${report.customers()}" /></dd></div>
             <div class="editor"><dt>Giá trị đơn trung bình</dt><dd><fmt:formatNumber value="${report.average()}" /> ₫</dd></div>
@@ -79,14 +79,14 @@
                 <c:choose>
                     <c:when test="${empty report.bestSellers()}"><p class="muted">Chưa có món bán trong kỳ.</p></c:when>
                     <c:otherwise>
-                        <table>
+                        <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Bảng món bán chạy"><table>
                             <thead><tr><th scope="col">Món</th><th scope="col">Số phần</th><th scope="col">Doanh thu</th></tr></thead>
                             <tbody>
                                 <c:forEach var="item" items="${report.bestSellers()}">
                                     <tr><th scope="row"><c:out value="${item.label()}" /></th><td><fmt:formatNumber value="${item.count()}" /></td><td><fmt:formatNumber value="${item.amount()}" /> ₫</td></tr>
                                 </c:forEach>
                             </tbody>
-                        </table>
+                        </table></div>
                     </c:otherwise>
                 </c:choose>
             </section>

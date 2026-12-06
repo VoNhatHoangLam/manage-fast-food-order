@@ -8,16 +8,16 @@
     <title>${employees ? 'Nhân viên' : 'Khách hàng'} | Giòn Lửa</title>
     <link rel="stylesheet" href="<c:url value="/assets/catalog.css" />">
 </head>
-<body>
+<body class="admin">
 <%@ include file="/WEB-INF/views/admin-header.jspf" %>
 <main class="shell page">
     <h1>${employees ? 'Nhân viên' : 'Khách hàng'}</h1>
     <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
-    <c:if test="${employees and param.saved == '1'}"><p class="notice" role="status">Đã tạo tài khoản nhân viên.</p></c:if>
+    <c:if test="${employees and param.saved == '1'}"><p class="notice success" role="status">Đã tạo tài khoản nhân viên.</p></c:if>
     <c:url var="listUrl" value="${listPath}" />
     <div class="${employees ? 'admin-grid' : ''}">
         <section aria-label="Danh sách tài khoản">
-            <form method="get" action="<c:out value="${listUrl}" />" class="filters">
+            <form method="get" action="<c:out value="${listUrl}" />" class="filters workspace-filters">
                 <label>Tên đăng nhập, họ tên hoặc điện thoại
                     <input type="search" name="q" maxlength="100" value="<c:out value="${query}" />">
                 </label>
@@ -26,7 +26,7 @@
             <c:choose>
                 <c:when test="${empty accounts}"><p class="empty">Không tìm thấy tài khoản.</p></c:when>
                 <c:otherwise>
-                    <div class="table-scroll">
+                    <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Bảng tài khoản">
                         <table>
                             <thead><tr><th scope="col">Tên đăng nhập</th><th scope="col">Họ tên</th>
                                 <th scope="col">Điện thoại</th><c:if test="${employees}"><th scope="col">Vai trò</th></c:if>
@@ -39,7 +39,7 @@
                                     <td><c:out value="${account.fullName}" /></td>
                                     <td><c:out value="${account.phone}" /></td>
                                     <c:if test="${employees}"><td>${account.role == 'ADMIN' ? 'Quản trị' : 'Nhân viên'}</td></c:if>
-                                    <td>${account.locked ? 'Đã khóa' : 'Hoạt động'}</td>
+                                    <td><span class="status ${account.locked ? 'status-danger' : 'status-success'}">${account.locked ? 'Đã khóa' : 'Hoạt động'}</span></td>
                                 </tr>
                             </c:forEach>
                             </tbody>

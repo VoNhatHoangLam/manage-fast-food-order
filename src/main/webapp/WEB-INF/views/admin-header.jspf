@@ -1,15 +1,16 @@
 <%@ page pageEncoding="UTF-8" %>
-<header class="admin-header"><div class="shell header-inner">
-    <a class="brand" href="<c:url value="/admin/dashboard" />">Giòn Lửa · Quản trị</a>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<c:set var="adminPath" value="${requestScope['javax.servlet.forward.servlet_path']}" />
+<c:set var="adminLinks" value="${[['/admin/reports', 'Báo cáo'], ['/admin/categories', 'Danh mục'], ['/admin/products', 'Món ăn'], ['/admin/orders', 'Đơn hàng'], ['/admin/customers', 'Khách hàng'], ['/admin/employees', 'Nhân viên']]}" />
+<header class="admin-header">
+    <a class="brand" href="<c:url value="/admin/dashboard" />">Giòn Lửa <span>Quản trị</span></a>
     <nav aria-label="Điều hướng quản trị">
-        <a href="<c:url value="/admin/reports" />">Báo cáo</a>
-        <a href="<c:url value="/admin/categories" />">Danh mục</a>
-        <a href="<c:url value="/admin/products" />">Món ăn</a>
-        <a href="<c:url value="/admin/orders" />">Đơn hàng</a>
-        <a href="<c:url value="/admin/customers" />">Khách hàng</a>
-        <a href="<c:url value="/admin/employees" />">Nhân viên</a>
+        <c:forEach var="link" items="${adminLinks}">
+            <a href="<c:url value="${link[0]}" />"
+                <c:if test="${fn:startsWith(adminPath, link[0]) or (adminPath == '/admin/dashboard' and link[0] == '/admin/reports')}">aria-current="location"</c:if>>${link[1]}</a>
+        </c:forEach>
         <a href="<c:url value="/account/profile" />">Hồ sơ</a>
         <a href="<c:url value="/" />">Trang bán hàng</a>
         <%@ include file="/WEB-INF/views/logout.jspf" %>
     </nav>
-</div></header>
+</header>

@@ -14,27 +14,45 @@
 <%@ include file="/WEB-INF/views/internal-order-nav.jspf" %>
 <main class="shell page">
     <h1>${staffWorkspace ? 'Đơn tại quầy' : 'Quản lý đơn hàng'}</h1>
-    <form class="filters" method="get" action="<c:url value="${listPath}" />">
+    <c:set var="orderFilters" value="${[['', 'Tất cả'], ['ORDERED', 'Đã đặt'], ['PREPARING', 'Đang chế biến'], ['READY', 'Sẵn sàng nhận'], ['COMPLETED', 'Đã hoàn thành'], ['CANCELLED', 'Đã hủy']]}" />
+    <c:set var="activeStatus" value="${empty selectedStatus ? '' : selectedStatus}" />
+    <form class="filters workspace-filters" method="get" action="<c:url value="${listPath}" />">
         <label>Mã đơn <input type="search" name="q" maxlength="19" value="<c:out value="${code}" />"></label>
-        <label>Trạng thái
-            <select name="status">
-                <option value="">Tất cả</option>
-                <option value="ORDERED" ${selectedStatus == 'ORDERED' ? 'selected' : ''}>Đã đặt</option>
-                <option value="PREPARING" ${selectedStatus == 'PREPARING' ? 'selected' : ''}>Đang chế biến</option>
-                <option value="READY" ${selectedStatus == 'READY' ? 'selected' : ''}>Sẵn sàng nhận</option>
-                <option value="COMPLETED" ${selectedStatus == 'COMPLETED' ? 'selected' : ''}>Đã hoàn thành</option>
-                <option value="CANCELLED" ${selectedStatus == 'CANCELLED' ? 'selected' : ''}>Đã hủy</option>
-            </select>
-        </label>
+        <c:choose>
+            <c:when test="${staffWorkspace}">
+                <input type="hidden" name="status" value="<c:out value="${activeStatus}" />">
+            </c:when>
+            <c:otherwise>
+                <label>Trạng thái
+                    <select name="status">
+                        <c:forEach var="filter" items="${orderFilters}">
+                            <option value="${filter[0]}" ${activeStatus == filter[0] ? 'selected' : ''}>${filter[1]}</option>
+                        </c:forEach>
+                    </select>
+                </label>
+            </c:otherwise>
+        </c:choose>
         <button type="submit">Tìm đơn</button>
         <c:if test="${not empty code or not empty selectedStatus}">
             <a class="button secondary" href="<c:url value="${listPath}" />">Xóa bộ lọc</a>
         </c:if>
     </form>
+    <c:if test="${staffWorkspace}">
+        <nav class="order-filters" aria-label="Lọc trạng thái đơn">
+            <c:forEach var="filter" items="${orderFilters}">
+                <c:url var="statusUrl" value="${listPath}">
+                    <c:param name="q" value="${code}" />
+                    <c:param name="status" value="${filter[0]}" />
+                </c:url>
+                <a class="button secondary" href="<c:out value="${statusUrl}" />"
+                    <c:if test="${activeStatus == filter[0]}">aria-current="page"</c:if>>${filter[1]}</a>
+            </c:forEach>
+        </nav>
+    </c:if>
     <c:choose>
-        <c:when test="${empty orders}"><p class="notice">Không có đơn hàng trên trang này.</p></c:when>
+        <c:when test="${empty orders}"><p class="empty">Không có đơn hàng phù hợp.</p></c:when>
         <c:otherwise>
-            <div class="table-scroll" tabindex="0" role="region" aria-label="Danh sách đơn hàng">
+            <div class="table-scroll workspace-table" tabindex="0" role="region" aria-label="Danh sách đơn hàng">
                 <table>
                     <thead><tr><th scope="col">Mã đơn</th><th scope="col">Thời gian đặt</th><th scope="col">Trạng thái</th><th scope="col">Thanh toán</th><th scope="col">Tổng tiền</th></tr></thead>
                     <tbody>
@@ -43,8 +61,8 @@
                             <tr>
                                 <th scope="row"><a class="nowrap" href="<c:out value="${detailUrl}" />"><c:out value="${order.receipt.code}" /></a></th>
                                 <td><fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy HH:mm" timeZone="Asia/Ho_Chi_Minh" /></td>
-                                <td><span class="status"><c:out value="${order.receipt.statusLabel}" /></span></td>
-                                <td><c:out value="${order.receipt.method.label}" /> · <c:out value="${order.receipt.paymentStatusLabel}" /></td>
+                                <td><span class="status" data-status="${order.receipt.status}"><c:out value="${order.receipt.statusLabel}" /></span></td>
+                                <td><c:out value="${order.receipt.method.label}" /><span class="table-category muted"><c:out value="${order.receipt.paymentStatusLabel}" /></span></td>
                                 <td class="nowrap"><fmt:formatNumber value="${order.receipt.total}" pattern="#,##0" /> ₫</td>
                             </tr>
                         </c:forEach>
