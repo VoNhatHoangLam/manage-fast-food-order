@@ -12,21 +12,21 @@
 <c:if test="${not mustChangePassword}">
     <%@ include file="/WEB-INF/views/public-header.jspf" %>
 </c:if>
-<main class="shell page">
-    <h1>${passwordPage ? 'Đổi mật khẩu' : 'Hồ sơ cá nhân'}</h1>
-    <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
-    <c:if test="${not passwordPage and param.saved == '1'}"><p class="notice" role="status">Đã lưu hồ sơ.</p></c:if>
-    <div class="editor">
+<main class="shell account-page">
+    <div class="account-panel">
+        <h1>${passwordPage ? 'Đổi mật khẩu' : 'Hồ sơ cá nhân'}</h1>
+        <c:if test="${not empty error}"><p class="notice error" role="alert"><c:out value="${error}" /></p></c:if>
+        <c:if test="${not passwordPage and param.saved == '1'}"><p class="notice success" role="status">Đã lưu hồ sơ.</p></c:if>
+        <c:if test="${mustChangePassword}"><p class="notice">Đổi mật khẩu tạm để tiếp tục sử dụng tài khoản.</p></c:if>
         <c:url var="savePath" value="${passwordPage ? '/account/password' : '/account/profile'}" />
-        <form method="post" action="<c:out value="${savePath}" />">
+        <form class="account-form" method="post" action="<c:out value="${savePath}" />">
             <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
             <c:choose>
                 <c:when test="${passwordPage}">
-                    <c:if test="${mustChangePassword}"><p>Đổi mật khẩu tạm để tiếp tục sử dụng tài khoản.</p></c:if>
                     <label>Mật khẩu hiện tại <input name="currentPassword" type="password" autocomplete="current-password" required></label>
-                    <label>Mật khẩu mới <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label>Mật khẩu mới <input name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required></label>
+                    <p class="account-help" id="password-help">Mật khẩu tối thiểu 8 ký tự, tối đa 72 byte UTF-8.</p>
                     <label>Xác nhận mật khẩu mới <input name="confirmation" type="password" autocomplete="new-password" required></label>
-                    <p>Mật khẩu tối thiểu 8 ký tự, tối đa 72 byte UTF-8.</p>
                 </c:when>
                 <c:otherwise>
                     <p>Tên đăng nhập <strong><c:out value="${profile.username}" /></strong></p>
@@ -38,12 +38,14 @@
             </c:choose>
             <div class="actions"><button type="submit">${passwordPage ? 'Đổi mật khẩu' : 'Lưu hồ sơ'}</button></div>
         </form>
+        <div class="account-footer">
+            <c:choose>
+                <c:when test="${mustChangePassword}"><%@ include file="/WEB-INF/views/logout.jspf" %></c:when>
+                <c:when test="${passwordPage}"><p><a href="<c:url value="/account/profile" />">Hồ sơ cá nhân</a></p></c:when>
+                <c:otherwise><p><a href="<c:url value="/account/password" />">Đổi mật khẩu</a></p></c:otherwise>
+            </c:choose>
+        </div>
     </div>
-    <c:choose>
-        <c:when test="${mustChangePassword}"><%@ include file="/WEB-INF/views/logout.jspf" %></c:when>
-        <c:when test="${passwordPage}"><p><a href="<c:url value="/account/profile" />">Hồ sơ cá nhân</a></p></c:when>
-        <c:otherwise><p><a href="<c:url value="/account/password" />">Đổi mật khẩu</a></p></c:otherwise>
-    </c:choose>
 </main>
 </body>
 </html>
