@@ -1,0 +1,4 @@
+<form method="post" action="<c:url value="/logout" />">
+    <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
+    <button type="submit">Đăng xuất</button>
+</form>
