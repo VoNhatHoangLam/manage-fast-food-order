@@ -31,7 +31,7 @@ public final class SecurityFilter implements Filter {
         boolean protectedRoute = required != null || path.equals("/logout");
 
         if (protectedRoute || userId != null && (path.isEmpty() || path.equals("/login")
-                || path.equals("/register"))) {
+                || path.equals("/register") || path.equals("/menu") || path.equals("/products/detail"))) {
             output.setHeader("Cache-Control", "no-store");
             if (userId != null) {
                 var auth = (AuthService) http.getServletContext().getAttribute(AuthService.class.getName());
@@ -65,9 +65,18 @@ public final class SecurityFilter implements Filter {
         }
 
         String token = session == null ? null : (String) session.getAttribute("csrfToken");
-        if (!read && !matchesToken(token, http.getParameter("csrfToken"))) {
-            output.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
+        if (!read) {
+            String supplied;
+            try {
+                supplied = http.getParameter("csrfToken");
+            } catch (IllegalStateException exception) {
+                output.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+                return;
+            }
+            if (!matchesToken(token, supplied)) {
+                output.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
         }
         request.setAttribute("csrfToken", token);
         chain.doFilter(request, response);

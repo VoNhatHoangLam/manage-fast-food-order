@@ -1,0 +1,10 @@
+<%@ page pageEncoding="UTF-8" %>
+<header class="admin-header"><div class="shell header-inner">
+    <a class="brand" href="<c:url value="/admin" />">Giòn Lửa · Quản trị</a>
+    <nav aria-label="Điều hướng quản trị">
+        <a href="<c:url value="/admin/categories" />">Danh mục</a>
+        <a href="<c:url value="/admin/products" />">Món ăn</a>
+        <a href="<c:url value="/" />">Trang bán hàng</a>
+        <%@ include file="/WEB-INF/views/logout.jspf" %>
+    </nav>
+</div></header>

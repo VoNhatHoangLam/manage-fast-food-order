@@ -1,0 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty catalogError}"><p class="notice error" role="alert"><c:out value="${catalogError}" /></p></c:if>
+<c:if test="${param.saved == '1'}"><p class="notice" role="status">Đã lưu thay đổi.</p></c:if>
+<c:if test="${param.deleted == '1'}"><p class="notice" role="status">Đã xóa mục đã chọn.</p></c:if>

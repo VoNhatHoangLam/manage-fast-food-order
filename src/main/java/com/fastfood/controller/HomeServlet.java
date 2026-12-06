@@ -3,6 +3,7 @@ package com.fastfood.controller;
 import com.fastfood.config.DatabaseConfig;
 import com.fastfood.dao.DatabaseHealthDao;
 import com.fastfood.service.DatabaseHealthService;
+import com.fastfood.service.CatalogService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -32,7 +33,13 @@ public final class HomeServlet extends HttpServlet {
         boolean databaseAvailable = false;
         try {
             databaseAvailable = healthService != null && healthService.isDatabaseAvailable();
+            var catalog = (CatalogService) getServletContext().getAttribute(CatalogService.class.getName());
+            if (databaseAvailable && catalog != null) {
+                request.setAttribute("categories", catalog.categories(""));
+                request.setAttribute("products", catalog.featuredProducts());
+            }
         } catch (SQLException exception) {
+            databaseAvailable = false;
             log("MariaDB connectivity check failed. SQLState=" + exception.getSQLState());
         }
 

@@ -1,0 +1,22 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${pageNumber > 1 or hasNext}">
+    <nav class="pages" aria-label="Phân trang">
+        <c:if test="${pageNumber > 1}">
+            <c:url var="previous" value="${listPath}">
+                <c:param name="q" value="${param.q}" />
+                <c:param name="category" value="${selectedCategory > 0 ? selectedCategory : ''}" />
+                <c:param name="page" value="${pageNumber - 1}" />
+            </c:url>
+            <a class="button secondary" href="<c:out value="${previous}" />">Trang trước</a>
+        </c:if>
+        <span>Trang ${pageNumber}</span>
+        <c:if test="${hasNext}">
+            <c:url var="next" value="${listPath}">
+                <c:param name="q" value="${param.q}" />
+                <c:param name="category" value="${selectedCategory > 0 ? selectedCategory : ''}" />
+                <c:param name="page" value="${pageNumber + 1}" />
+            </c:url>
+            <a class="button secondary" href="<c:out value="${next}" />">Trang sau</a>
+        </c:if>
+    </nav>
+</c:if>

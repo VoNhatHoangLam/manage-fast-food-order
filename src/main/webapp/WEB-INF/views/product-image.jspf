@@ -1,0 +1,16 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="product-image">
+    <span class="image-fallback">Giòn Lửa</span>
+    <c:if test="${not empty product.imageFile or not empty product.imageUrl}">
+        <c:choose>
+            <c:when test="${not empty product.imageFile}">
+                <c:url var="imageSrc" value="${adminImages ? '/admin/products/image' : '/products/image'}">
+                    <c:param name="id" value="${product.id}" />
+                </c:url>
+            </c:when>
+            <c:otherwise><c:set var="imageSrc" value="${product.imageUrl}" /></c:otherwise>
+        </c:choose>
+        <img src="<c:out value="${imageSrc}" />" alt="<c:out value="${product.name}" />"
+             loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">
+    </c:if>
+</div>

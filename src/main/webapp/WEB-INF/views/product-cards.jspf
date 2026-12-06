@@ -1,0 +1,22 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:choose>
+    <c:when test="${empty products}"><p class="empty">Không tìm thấy món phù hợp.</p></c:when>
+    <c:otherwise>
+        <div class="product-grid">
+            <c:forEach var="product" items="${products}">
+                <article class="product-card">
+                    <c:url var="details" value="/products/detail"><c:param name="id" value="${product.id}" /></c:url>
+                    <a class="product-link" href="<c:out value="${details}" />">
+                        <%@ include file="/WEB-INF/views/product-image.jspf" %>
+                        <div class="product-summary">
+                            <p class="muted"><c:out value="${product.categoryName}" /></p>
+                            <h3><c:out value="${product.name}" /></h3>
+                            <p class="price"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</p>
+                            <c:if test="${product.status == 'OUT_OF_STOCK'}"><span class="status">Tạm hết hàng</span></c:if>
+                        </div>
+                    </a>
+                </article>
+            </c:forEach>
+        </div>
+    </c:otherwise>
+</c:choose>

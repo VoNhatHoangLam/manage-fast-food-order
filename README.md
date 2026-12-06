@@ -4,7 +4,7 @@ Java 17, Tomcat 9, JSP/Servlet và MariaDB trên XAMPP. Xem [kế hoạch triể
 
 ## Chạy Phase 00 trên Windows
 
-1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) bằng phpMyAdmin hoặc chạy `SOURCE database/schema.sql` trong MariaDB CLI khi thư mục hiện tại là thư mục dự án. File này chỉ tạo database `fastfood`.
+1. Mở XAMPP Control Panel và Start module **MySQL** để chạy MariaDB. Import [database/schema.sql](database/schema.sql) rồi [database/seed.sql](database/seed.sql) bằng phpMyAdmin hoặc lệnh `SOURCE` trong MariaDB CLI. Hai tệp tạo schema và thêm sáu danh mục ban đầu.
 2. Kiểm tra `java -version` và `mvn -v` đều dùng Java 17. Tại thư mục dự án, chạy `mvn clean verify`.
 3. Trong PowerShell, thay đường dẫn Tomcat và thông tin tài khoản MariaDB cho phù hợp. Dùng tài khoản local có quyền kết nối vào database `fastfood`.
 
@@ -19,7 +19,7 @@ Java 17, Tomcat 9, JSP/Servlet và MariaDB trên XAMPP. Xem [kế hoạch triể
    ```
 
    `Read-Host -MaskInput` cần PowerShell 7.2 trở lên. Trên Windows PowerShell 5.1 có thể nhập mật khẩu qua `(Get-Credential -UserName $env:FASTFOOD_DB_USER -Message 'MariaDB').GetNetworkCredential().Password`. Biến môi trường phải nằm trong tiến trình khởi chạy Tomcat.
-4. Mở [http://localhost:8080/fastfood/](http://localhost:8080/fastfood/). Mong đợi HTTP 200 và thông báo **Kết nối MariaDB thành công.**
+4. Mở [http://localhost:8080/fastfood/](http://localhost:8080/fastfood/). Nếu MariaDB sẵn sàng và schema đã được nạp, trang chủ Giòn Lửa hiển thị danh mục và món công khai.
 
 ## Kiểm tra lỗi
 
@@ -46,3 +46,11 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 Để nghiệm thu quyền Staff, làm tương tự với tài khoản thử riêng và đặt `role = 'STAFF'`. Để kiểm tra khóa tài khoản, đặt `account_status = 'LOCKED'` cho tài khoản thử đang đăng nhập rồi tải lại trang cần xác thực. Đặt lại `ACTIVE` để mở khóa.
 
 `mvn clean verify` chạy kiểm thử Service. Để chạy thêm kiểm thử tích hợp DAO, trỏ các biến `FASTFOOD_DB_*` vào MariaDB **dành riêng cho kiểm thử** đã import schema và đặt `$env:FASTFOOD_TEST_DATABASE = 'true'` trước khi chạy lệnh Maven.
+
+## Nghiệm thu danh mục và thực đơn (Phase 03–05)
+
+1. Import lại schema và chạy tệp seed để thêm bảng cùng danh mục mẫu. Deploy WAR mới.
+2. Đăng nhập Admin, mở `/fastfood/admin/categories` và `/fastfood/admin/products`. Thử thêm danh mục, tạo món, đổi giá và trạng thái. Có thể tải JPEG/PNG tối đa 5 MiB và 4.096 pixel mỗi chiều hoặc nhập URL HTTP(S). Món có ảnh mặc định khi bỏ trống.
+3. Ảnh tải lên mặc định nằm tại `CATALINA_BASE/fastfood-uploads`. Có thể đặt `FASTFOOD_UPLOAD_DIR` thành thư mục có quyền ghi bên ngoài `webapps`. Dữ liệu ảnh được giữ khi triển khai lại WAR.
+4. Mở `/fastfood/menu` khi chưa đăng nhập. Thử tìm theo tên, chọn danh mục và chuyển trang khi có hơn 12 kết quả. Món tạm hết vẫn hiển thị, kèm nhãn. Món ngừng kinh doanh hoặc đã xóa mềm trả 404 ở URL chi tiết và ảnh tải lên công khai.
+5. Thử xóa danh mục vẫn có món tham chiếu. MariaDB chặn thao tác này cả khi món đã xóa mềm để bảo toàn quan hệ dữ liệu.

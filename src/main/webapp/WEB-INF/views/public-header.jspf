@@ -1,0 +1,18 @@
+<%@ page pageEncoding="UTF-8" %>
+<header class="site-header"><div class="shell header-inner">
+    <a class="brand" href="<c:url value="/" />">Giòn Lửa</a>
+    <nav aria-label="Điều hướng chính">
+        <a href="<c:url value="/menu" />">Thực đơn</a>
+        <c:choose>
+            <c:when test="${not empty currentRole}">
+                <c:set var="accountPath" value="${currentRole == 'ADMIN' ? '/admin' : (currentRole == 'STAFF' ? '/staff' : '/account')}" />
+                <a href="<c:url value="${accountPath}" />">Tài khoản</a>
+                <%@ include file="/WEB-INF/views/logout.jspf" %>
+            </c:when>
+            <c:otherwise>
+                <a href="<c:url value="/login" />">Đăng nhập</a>
+                <a class="button secondary" href="<c:url value="/register" />">Đăng ký</a>
+            </c:otherwise>
+        </c:choose>
+    </nav>
+</div></header>
