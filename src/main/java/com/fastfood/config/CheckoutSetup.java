@@ -5,6 +5,7 @@ import com.fastfood.dao.OrderDao;
 import com.fastfood.dao.UserDao;
 import com.fastfood.service.CheckoutService;
 import com.fastfood.service.OrderService;
+import com.fastfood.service.ReportService;
 
 import javax.servlet.ServletContextEvent;
 import javax.servlet.ServletContextListener;
@@ -23,8 +24,9 @@ public final class CheckoutSetup implements ServletContextListener {
             context.setAttribute(CheckoutService.class.getName(), new CheckoutService(dataSource,
                     new CatalogDao(dataSource), users, orders));
             context.setAttribute(OrderService.class.getName(), new OrderService(dataSource, users, orders));
+            context.setAttribute(ReportService.class.getName(), new ReportService(dataSource));
         } catch (SQLException exception) {
-            context.log("MariaDB configuration is unavailable. Checkout and orders will return HTTP 503.");
+            context.log("MariaDB configuration is unavailable. Checkout, orders and reports will return HTTP 503.");
         }
     }
 }

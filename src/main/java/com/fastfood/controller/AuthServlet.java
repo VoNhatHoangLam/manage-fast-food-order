@@ -30,7 +30,7 @@ public final class AuthServlet extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + role.homePath());
             }
         } else if (path.equals("/admin")) {
-            request.getRequestDispatcher("/WEB-INF/views/admin-home.jsp").forward(request, response);
+            response.sendRedirect(request.getContextPath() + "/admin/dashboard");
         } else if (path.equals("/staff")) {
             response.sendRedirect(request.getContextPath() + "/staff/orders");
         } else {

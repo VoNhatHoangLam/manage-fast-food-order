@@ -1,7 +1,8 @@
 <%@ page pageEncoding="UTF-8" %>
 <header class="admin-header"><div class="shell header-inner">
-    <a class="brand" href="<c:url value="/admin" />">Giòn Lửa · Quản trị</a>
+    <a class="brand" href="<c:url value="/admin/dashboard" />">Giòn Lửa · Quản trị</a>
     <nav aria-label="Điều hướng quản trị">
+        <a href="<c:url value="/admin/reports" />">Báo cáo</a>
         <a href="<c:url value="/admin/categories" />">Danh mục</a>
         <a href="<c:url value="/admin/products" />">Món ăn</a>
         <a href="<c:url value="/admin/orders" />">Đơn hàng</a>

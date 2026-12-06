@@ -136,6 +136,23 @@ thead { background: #e5ebf2; }
 .nowrap { white-space: nowrap; }
 .delete { background: transparent; border-color: #e1b2ad; color: #952721; }
 
+.report-metrics, .report-panels {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem;
+}
+.report-metrics { margin-block: 1.5rem 1rem; }
+.report-metrics dt { color: var(--muted); }
+.report-metrics dd { margin: 0; font-size: 1.5rem; font-weight: 750; }
+.report-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; }
+.report-bars { list-style: none; padding: 0; margin: 0; }
+.report-bars li + li { margin-top: .7rem; }
+.report-bars li > div, .report-statuses div { display: flex; justify-content: space-between; gap: .75rem; }
+.report-bars span { overflow-wrap: anywhere; }
+.report-bars strong { white-space: nowrap; }
+.report-bars meter { display: block; width: 100%; height: .9rem; }
+.report-statuses { margin: 0; }
+.report-statuses div { padding-block: .35rem; border-bottom: 1px solid var(--line); }
+.report-statuses dd { margin: 0; font-weight: 650; }
+
 @media (max-width: 760px) {
     .shell { width: calc(100% - 1.5rem); }
     .hero, .admin-grid, .detail { grid-template-columns: 1fr; }

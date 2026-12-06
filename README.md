@@ -90,3 +90,11 @@ Chạy lại [database/schema.sql](database/schema.sql) trước khi triển kha
 4. Trong **Nhân viên**, tạo tài khoản Staff và kiểm tra tìm kiếm, cập nhật thông tin, khóa và mở khóa. Khách và Staff nhận 403 khi truy cập các trang quản lý này.
 5. Trong chi tiết nhân viên, nhập và xác nhận mật khẩu tạm. Mật khẩu cũ và các phiên cũ hết hiệu lực ngay ở yêu cầu tiếp theo. Sau khi đăng nhập bằng mật khẩu tạm, tài khoản chỉ có thể đổi mật khẩu hoặc đăng xuất. Sau khi đổi, đăng nhập lại bằng mật khẩu mới.
 6. Mở phiên cho một Staff, rồi dùng Admin để nâng lên Admin và hạ lại xuống Staff. Quyền thay đổi từ yêu cầu tiếp theo trong cùng phiên. Dùng hai Admin thử khóa và hạ quyền lẫn nhau đồng thời. Chỉ một thao tác thành công, và Admin không thể tự khóa hay tự hạ quyền.
+
+## Nghiệm thu dashboard và xuất CSV (Phase 22–23)
+
+1. Đăng nhập Admin và mở `/fastfood/admin/dashboard` hoặc chọn **Báo cáo**. Mặc định hiển thị 30 ngày gần nhất, gồm hôm nay theo giờ Việt Nam. Số khách là tổng tài khoản Customer hiện có, kể cả tài khoản bị khóa.
+2. Lọc một ngày có đơn tạo hôm trước rồi hoàn thành trong ngày. Doanh thu chỉ tính đơn `COMPLETED` và `PAID` theo ngày hoàn thành. Số đơn và số đơn theo trạng thái dựa trên ngày tạo, gồm cả đơn đã hủy. Chuyển nhóm ngày, tháng, năm để đối chiếu tổng doanh thu. Lọc khoảng rỗng để kiểm tra các số liệu về đơn và doanh thu bằng 0.
+3. Đổi danh mục của một món đã bán và kiểm tra doanh thu vẫn nằm ở danh mục lúc đặt. Đối chiếu món bán chạy theo số phần và giá trị đơn trung bình theo các đơn đủ điều kiện ghi nhận doanh thu.
+4. Chọn **Tải CSV** sau khi áp dụng bộ lọc. Đối chiếu khoảng ngày, cách nhóm và các dòng với dashboard. Kiểm tra tên tiếng Việt, dấu phẩy, dấu ngoặc kép và xuống dòng. Tên bắt đầu bằng ký tự công thức được xuất dưới dạng văn bản.
+5. Thử mở `/fastfood/admin/reports` và `/fastfood/admin/reports/export` với Staff và Customer để kiểm tra HTTP 403. Khách chưa đăng nhập được chuyển đến trang đăng nhập.

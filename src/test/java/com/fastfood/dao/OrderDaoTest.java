@@ -10,6 +10,7 @@ import com.fastfood.service.CheckoutService;
 import com.fastfood.service.OrderService;
 import com.fastfood.service.OrderService.Cancellation;
 import com.fastfood.service.OrderService.Preparation;
+import com.fastfood.service.ReportService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -81,6 +84,56 @@ class OrderDaoTest {
         update("DELETE FROM products WHERE category_id = ?", category);
         update("DELETE FROM categories WHERE id = ?", category);
         update("DELETE FROM users WHERE id IN (?, ?)", customer, otherCustomer);
+    }
+
+    @Test
+    void reportsByVietnameseCreationAndCompletionDatesAndKeepsTheCategorySnapshot() throws Exception {
+        var service = new ReportService(dataSource);
+        var day = LocalDate.of(2030, 5, 2);
+        var filter = new ReportService.Filter(day, day, ReportService.Group.DAY);
+        long completed = place(PaymentMethod.MOCK_QR);
+        long finalSecond = place(PaymentMethod.MOCK_QR);
+        long nextDay = place(PaymentMethod.MOCK_QR);
+        long refunded = place(PaymentMethod.MOCK_QR);
+        long pending = place(PaymentMethod.MOCK_QR);
+        long unpaid = place(PaymentMethod.CASH);
+        long beforeMidnight = Instant.parse("2030-05-01T16:59:59Z").getEpochSecond();
+        long midnight = beforeMidnight + 1;
+        long nextMidnight = midnight + 86400;
+        update("UPDATE orders SET created_at = FROM_UNIXTIME(?) WHERE customer_id = ?", midnight, customer);
+        update("UPDATE orders SET created_at = FROM_UNIXTIME(?) WHERE id = ?", beforeMidnight, completed);
+        update("UPDATE orders SET created_at = FROM_UNIXTIME(?) WHERE id = ?", nextMidnight, pending);
+        update("UPDATE orders SET status = 'COMPLETED', completed_at = FROM_UNIXTIME(?) WHERE id = ?",
+                midnight, completed);
+        update("UPDATE orders SET status = 'COMPLETED', completed_at = FROM_UNIXTIME(?) WHERE id = ?",
+                nextMidnight - 1, finalSecond);
+        update("UPDATE orders SET status = 'COMPLETED', completed_at = FROM_UNIXTIME(?) WHERE id = ?",
+                nextMidnight, nextDay);
+        update("UPDATE orders SET status = 'COMPLETED', completed_at = FROM_UNIXTIME(?) WHERE id = ?",
+                midnight, unpaid);
+        assertEquals(Cancellation.CANCELLED, orders.cancel(customer, refunded, null));
+        update("UPDATE categories SET name = CONCAT(name, ' mới') WHERE id = ?", category);
+
+        var report = service.load(filter);
+        assertEquals(4, report.orders());
+        assertEquals(List.of(0L, 0L, 0L, 3L, 1L), report.statuses().stream().map(ReportDao.Row::count).toList());
+        assertEquals(BigDecimal.valueOf(140000), report.revenue());
+        assertEquals(BigDecimal.valueOf(70000), report.average());
+        assertEquals(List.of(new ReportDao.Row("2030-05-02", 2, report.revenue())), report.timeline());
+        assertEquals(List.of(new ReportDao.Row(categoryName, 4, report.revenue())), report.categories());
+        assertEquals(List.of(new ReportDao.Row(product.name(), 4, report.revenue())), report.bestSellers());
+        assertTrue(report.customers() >= 2);
+        assertEquals("2030-05", service.load(new ReportService.Filter(day, day, ReportService.Group.MONTH))
+                .timeline().get(0).label());
+        assertEquals("2030", service.load(new ReportService.Filter(day, day, ReportService.Group.YEAR))
+                .timeline().get(0).label());
+        var empty = service.load(new ReportService.Filter(day.minusDays(3), day.minusDays(3), ReportService.Group.DAY));
+        assertEquals(0, empty.orders());
+        assertEquals(BigDecimal.ZERO, empty.revenue());
+        assertEquals(BigDecimal.ZERO, empty.average());
+        assertTrue(empty.timeline().isEmpty());
+        assertTrue(empty.categories().isEmpty());
+        assertTrue(empty.bestSellers().isEmpty());
     }
 
     @Test

@@ -10,6 +10,10 @@ public record OrderReceipt(String code, String status, BigDecimal total, Payment
     public String getPaymentStatus() { return paymentStatus; }
 
     public String getStatusLabel() {
+        return statusLabel(status);
+    }
+
+    public static String statusLabel(String status) {
         return switch (status) {
             case "ORDERED" -> "Đã đặt";
             case "PREPARING" -> "Đang chế biến";
