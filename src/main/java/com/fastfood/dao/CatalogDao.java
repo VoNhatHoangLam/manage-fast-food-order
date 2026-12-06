@@ -5,6 +5,7 @@ import com.fastfood.model.Product;
 import com.fastfood.model.ProductStatus;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -112,10 +113,24 @@ public final class CatalogDao {
         if (ids.isEmpty()) {
             return Map.of();
         }
+        try (var connection = dataSource.getConnection()) {
+            return availableProducts(connection, ids, false);
+        }
+    }
+
+    public Map<Long, Product> lockAvailableProducts(Connection connection, Collection<Long> ids) throws SQLException {
+        return availableProducts(connection, ids, true);
+    }
+
+    private static Map<Long, Product> availableProducts(Connection connection, Collection<Long> ids, boolean lock)
+            throws SQLException {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
         String sql = PRODUCT_SELECT + " AND p.status = 'AVAILABLE' AND p.id IN ("
-                + String.join(",", Collections.nCopies(ids.size(), "?")) + ")";
-        try (var connection = dataSource.getConnection();
-             var statement = connection.prepareStatement(sql)) {
+                + String.join(",", Collections.nCopies(ids.size(), "?")) + ")"
+                + (lock ? " ORDER BY p.id FOR UPDATE" : "");
+        try (var statement = connection.prepareStatement(sql)) {
             int next = 1;
             for (long id : ids) {
                 statement.setLong(next++, id);

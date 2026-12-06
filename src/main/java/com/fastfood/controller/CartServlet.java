@@ -8,16 +8,17 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
 
-@WebServlet({"/cart", "/cart/add", "/cart/update", "/cart/remove", "/checkout", "/checkout/confirm-price"})
+@WebServlet({"/cart", "/cart/add", "/cart/update", "/cart/remove"})
 public final class CartServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String path = request.getServletPath();
-        if (path.equals("/cart") || path.equals("/checkout")) {
+        if (path.equals("/cart")) {
             handle(request, response, path);
         } else {
             response.setHeader("Allow", "POST");
@@ -29,7 +30,7 @@ public final class CartServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String path = request.getServletPath();
-        if (path.equals("/cart") || path.equals("/checkout")) {
+        if (path.equals("/cart")) {
             response.setHeader("Allow", "GET, HEAD");
             response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
         } else {
@@ -39,17 +40,8 @@ public final class CartServlet extends HttpServlet {
 
     private void handle(HttpServletRequest request, HttpServletResponse response, String path)
             throws ServletException, IOException {
-        var session = request.getSession(false);
-        Cart cart;
-        synchronized (session) {
-            cart = (Cart) session.getAttribute(Cart.class.getName());
-            if (cart == null) {
-                cart = new Cart();
-                session.setAttribute(Cart.class.getName(), cart);
-            }
-        }
+        Cart cart = sessionCart(request.getSession(false));
         var catalog = (CatalogService) getServletContext().getAttribute(CatalogService.class.getName());
-        boolean checkout = path.startsWith("/checkout");
         if (catalog == null && !path.equals("/cart") && !path.equals("/cart/remove")) {
             response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             return;
@@ -58,45 +50,41 @@ public final class CartServlet extends HttpServlet {
         try {
             // Keep catalog reads and cart changes in order across concurrent requests from the same session.
             synchronized (cart) {
-                if (checkout) {
-                    var ids = cart.lines().stream().map(Cart.Line::productId).distinct().toList();
-                    var products = catalog.availableProducts(ids);
-                    if (path.equals("/checkout/confirm-price")) {
-                        if (cart.confirm(request.getParameter("quoteToken"), products)) {
-                            response.sendRedirect(request.getContextPath() + "/checkout");
+                if (!path.equals("/cart")) {
+                    try {
+                        if (changeCart(request, cart, catalog, path)) {
+                            response.sendRedirect(request.getContextPath() + "/cart");
                             return;
                         }
                         response.setStatus(HttpServletResponse.SC_CONFLICT);
-                        request.setAttribute("error", "Giỏ hàng hoặc giá đã thay đổi. Hãy kiểm tra lại.");
+                        request.setAttribute("error", "Món này hiện không bán. Vui lòng chọn món khác hoặc xóa dòng khỏi giỏ.");
+                    } catch (IllegalArgumentException exception) {
+                        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                        request.setAttribute("error", exception.getMessage());
                     }
-                    request.setAttribute("review", cart.review(products));
-                } else {
-                    if (!path.equals("/cart")) {
-                        try {
-                            if (changeCart(request, cart, catalog, path)) {
-                                response.sendRedirect(request.getContextPath() + "/cart");
-                                return;
-                            }
-                            response.setStatus(HttpServletResponse.SC_CONFLICT);
-                            request.setAttribute("error", "Món này hiện không bán. Vui lòng chọn món khác hoặc xóa dòng khỏi giỏ.");
-                        } catch (IllegalArgumentException exception) {
-                            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                            request.setAttribute("error", exception.getMessage());
-                        }
-                    }
-                    request.setAttribute("lines", cart.lines());
-                    request.setAttribute("total", cart.total());
-                    request.setAttribute("maxQuantity", Cart.MAX_QUANTITY);
-                    request.setAttribute("maxNoteLength", Cart.MAX_NOTE_LENGTH);
                 }
+                request.setAttribute("lines", cart.lines());
+                request.setAttribute("total", cart.total());
+                request.setAttribute("maxQuantity", Cart.MAX_QUANTITY);
+                request.setAttribute("maxNoteLength", Cart.MAX_NOTE_LENGTH);
             }
         } catch (SQLException exception) {
             log("Cart catalog lookup failed. SQLState=" + exception.getSQLState());
             response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             return;
         }
-        request.getRequestDispatcher(checkout ? "/WEB-INF/views/checkout.jsp" : "/WEB-INF/views/cart.jsp")
-                .forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/views/cart.jsp").forward(request, response);
+    }
+
+    static Cart sessionCart(HttpSession session) {
+        synchronized (session) {
+            var cart = (Cart) session.getAttribute(Cart.class.getName());
+            if (cart == null) {
+                cart = new Cart();
+                session.setAttribute(Cart.class.getName(), cart);
+            }
+            return cart;
+        }
     }
 
     private static boolean changeCart(HttpServletRequest request, Cart cart, CatalogService catalog, String path)

@@ -37,3 +37,57 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id),
     INDEX idx_products_category_visibility (category_id, deleted_at, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS orders (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_code VARCHAR(19) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+    customer_id BIGINT NOT NULL,
+    customer_name_snapshot VARCHAR(100) NOT NULL,
+    customer_phone_snapshot VARCHAR(16) NOT NULL,
+    status ENUM('ORDERED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED') NOT NULL,
+    total_amount DECIMAL(19, 0) NOT NULL CHECK (total_amount > 0),
+    checkout_token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP NULL DEFAULT NULL,
+    cancelled_at TIMESTAMP NULL DEFAULT NULL,
+    CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    product_name_snapshot VARCHAR(120) NOT NULL,
+    category_id_at_order BIGINT NOT NULL,
+    category_name_snapshot VARCHAR(100) NOT NULL,
+    unit_price DECIMAL(12, 0) NOT NULL CHECK (unit_price > 0),
+    quantity INT NOT NULL CHECK (quantity > 0),
+    note VARCHAR(250) NOT NULL,
+    line_total DECIMAL(19, 0) NOT NULL CHECK (line_total = unit_price * quantity),
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id),
+    CONSTRAINT fk_order_items_product FOREIGN KEY (product_id) REFERENCES products(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL UNIQUE,
+    method ENUM('CASH', 'MOCK_QR') NOT NULL,
+    status ENUM('UNPAID', 'PAID', 'REFUNDED') NOT NULL,
+    amount DECIMAL(19, 0) NOT NULL CHECK (amount > 0),
+    paid_at TIMESTAMP NULL DEFAULT NULL,
+    refunded_at TIMESTAMP NULL DEFAULT NULL,
+    CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_status_history (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
+    from_status ENUM('ORDERED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED') DEFAULT NULL,
+    to_status ENUM('ORDERED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED') NOT NULL,
+    changed_by BIGINT NOT NULL,
+    reason VARCHAR(500),
+    changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_history_order FOREIGN KEY (order_id) REFERENCES orders(id),
+    CONSTRAINT fk_history_actor FOREIGN KEY (changed_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

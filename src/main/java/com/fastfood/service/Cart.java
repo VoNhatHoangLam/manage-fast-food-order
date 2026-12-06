@@ -16,9 +16,32 @@ public final class Cart {
     private final Map<Long, Line> lines = new LinkedHashMap<>();
     private long nextId = 1;
     private Review quoted;
+    private String checkoutToken;
 
     public List<Line> lines() {
         return List.copyOf(lines.values());
+    }
+
+    public List<Long> productIds() {
+        return lines.values().stream().map(Line::productId).distinct().toList();
+    }
+
+    public String checkoutToken() {
+        if (checkoutToken == null) {
+            checkoutToken = UUID.randomUUID().toString();
+        }
+        return checkoutToken;
+    }
+
+    public boolean matchesCheckout(String token) {
+        return checkoutToken != null && checkoutToken.equals(token);
+    }
+
+    public void completeCheckout(String token) {
+        if (matchesCheckout(token)) {
+            lines.clear();
+            invalidateQuotes();
+        }
     }
 
     public Line line(long id) {
@@ -48,7 +71,7 @@ public final class Cart {
                 .map(Line::unitPrice).findFirst().orElse(product.price());
         long id = match == null ? nextId++ : match.id();
         lines.put(id, new Line(id, productId, product.name(), acceptedPrice, quantity, note));
-        quoted = null;
+        invalidateQuotes();
         return true;
     }
 
@@ -65,14 +88,14 @@ public final class Cart {
             lines.remove(match.id());
         }
         lines.put(id, new Line(id, previous.productId(), previous.name(), previous.unitPrice(), quantity, note));
-        quoted = null;
+        invalidateQuotes();
         return true;
     }
 
     public void remove(long id) {
         line(id);
         lines.remove(id);
-        quoted = null;
+        invalidateQuotes();
     }
 
     public Review review(Map<Long, Product> products) {
@@ -101,8 +124,13 @@ public final class Cart {
             lines.put(line.id(), new Line(line.id(), line.productId(), line.name(), row.currentPrice(),
                     line.quantity(), line.note()));
         }
-        quoted = null;
+        invalidateQuotes();
         return true;
+    }
+
+    private void invalidateQuotes() {
+        quoted = null;
+        checkoutToken = null;
     }
 
     private Line matchingLine(long productId, String note, long excludedId) {
@@ -142,6 +170,7 @@ public final class Cart {
         public List<ReviewLine> getLines() { return lines; }
         public boolean isBlocked() { return blocked; }
         public String getToken() { return token; }
+        public boolean isReady() { return !blocked && token == null; }
         public BigDecimal getTotal() {
             return lines.stream().filter(ReviewLine::isAvailable).map(ReviewLine::getSubtotal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);

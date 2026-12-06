@@ -75,6 +75,23 @@ class CartTest {
         assertEquals(BigDecimal.valueOf(35000), cart.total());
     }
 
+    @Test
+    void completingAnOldCheckoutKeepsTheNewCart() {
+        var cart = new Cart();
+        var product = product(35000, ProductStatus.AVAILABLE);
+        cart.add(product, 1, "");
+        String first = cart.checkoutToken();
+        assertEquals(first, cart.checkoutToken());
+        cart.add(product, 1, "");
+        assertFalse(cart.matchesCheckout(first));
+        String second = cart.checkoutToken();
+        cart.completeCheckout(first);
+        assertEquals(BigDecimal.valueOf(70000), cart.total());
+        cart.completeCheckout(second);
+        assertTrue(cart.lines().isEmpty());
+        assertNotEquals(second, cart.checkoutToken());
+    }
+
     private static Product product(int price, ProductStatus status) {
         return new Product(1, 1, "Món chính", "Gà giòn", "", BigDecimal.valueOf(price), status, null, null);
     }

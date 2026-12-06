@@ -50,6 +50,14 @@
                 <button type="submit">Xác nhận giá mới</button>
             </form>
         </c:if>
+        <c:if test="${review.ready}">
+            <form method="post" action="<c:url value="/checkout" />">
+                <input type="hidden" name="csrfToken" value="<c:out value="${csrfToken}" />">
+                <input type="hidden" name="checkoutToken" value="<c:out value="${checkoutToken}" />">
+                <button type="submit">Đặt đơn · Trả tiền khi nhận</button>
+            </form>
+            <a class="button" href="<c:url value="/checkout/qr" />">Thanh toán QR mô phỏng</a>
+        </c:if>
     </div>
 </main>
 </body>

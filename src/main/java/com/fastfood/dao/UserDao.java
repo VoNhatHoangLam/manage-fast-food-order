@@ -3,6 +3,7 @@ package com.fastfood.dao;
 import com.fastfood.model.Role;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Optional;
 
@@ -62,6 +63,23 @@ public final class UserDao {
                 return result.next() ? Optional.of(Role.valueOf(result.getString("role"))) : Optional.empty();
             }
         }
+    }
+
+    public Optional<CustomerContact> lockActiveCustomer(Connection connection, long userId) throws SQLException {
+        String sql = """
+                SELECT full_name, phone FROM users
+                WHERE id = ? AND role = 'CUSTOMER' AND account_status = 'ACTIVE' FOR UPDATE
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, userId);
+            try (var result = statement.executeQuery()) {
+                return result.next() ? Optional.of(new CustomerContact(result.getString("full_name"),
+                        result.getString("phone"))) : Optional.empty();
+            }
+        }
+    }
+
+    public record CustomerContact(String name, String phone) {
     }
 
     public record Credentials(long id, String passwordHash, Role role) {

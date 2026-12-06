@@ -54,3 +54,10 @@ WHERE username = 'admin_local' AND role = 'CUSTOMER' AND account_status = 'ACTIV
 3. Ảnh tải lên mặc định nằm tại `CATALINA_BASE/fastfood-uploads`. Có thể đặt `FASTFOOD_UPLOAD_DIR` thành thư mục có quyền ghi bên ngoài `webapps`. Dữ liệu ảnh được giữ khi triển khai lại WAR.
 4. Mở `/fastfood/menu` khi chưa đăng nhập. Thử tìm theo tên, chọn danh mục và chuyển trang khi có hơn 12 kết quả. Món tạm hết vẫn hiển thị, kèm nhãn. Món ngừng kinh doanh hoặc đã xóa mềm trả 404 ở URL chi tiết và ảnh tải lên công khai.
 5. Thử xóa danh mục vẫn có món tham chiếu. MariaDB chặn thao tác này cả khi món đã xóa mềm để bảo toàn quan hệ dữ liệu.
+
+## Nghiệm thu đặt đơn và thanh toán mô phỏng (Phase 08–09)
+
+1. Import lại `database/schema.sql` để thêm bảng đơn hàng, chi tiết, thanh toán và lịch sử trạng thái. Deploy WAR mới.
+2. Đăng nhập Customer, thêm món vào giỏ và mở `/fastfood/checkout`. Nếu giá đã đổi, xác nhận giá mới trước khi chọn cách thanh toán.
+3. Chọn **Đặt đơn · Trả tiền khi nhận** và kiểm tra mã đơn. Đơn ở trạng thái `ORDERED`, với thanh toán `CASH` và `UNPAID`.
+4. Tạo giỏ mới và mở **Thanh toán QR mô phỏng**. Quay lại checkout trước khi xác nhận để kiểm tra giỏ vẫn còn. Sau khi xác nhận, đơn ở trạng thái `ORDERED`, với thanh toán `MOCK_QR` và `PAID`.
